@@ -1,7 +1,7 @@
 # QueryForge
 
 Can a small code model learn to write better SQLite queries from execution feedback?
-This first milestone provides data preparation, grading and rewards. No model has been evaluated yet.
+The repository includes cleaned Spider splits, local Qwen evaluation, execution rewards and a cloud LoRA timing job. See [validation results](RESULTS.md) and the [GPU launch guide](cloud/README.md).
 
 ## Run locally
 
@@ -55,6 +55,35 @@ with (root / "grpo.jsonl").open() as rows:
     example = Example(**json.loads(next(rows)))
 print(classify(example.sql), reward(example.sql, example, root))
 ```
+
+## Validation and Mac evaluation
+
+Run `make validate` after `make spider`. This checks every original reference,
+reports invalid SQL, holds out four training databases, removes duplicate
+questions and backfills both training stages from unused training rows.
+Use **data/clean/** for SFT, GRPO and validation. The original files stay intact.
+The frozen tests remain under data/prepared and are reserved for final reporting.
+
+For Apple Silicon with Xcode Command Line Tools, download the
+[llama-cpp-python 0.3.7 source archive](https://pypi.org/project/llama-cpp-python/0.3.7/#files)
+and only [Qwen2.5-Coder-0.5B-Instruct-f16.gguf](https://huggingface.co/bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF/blob/main/Qwen2.5-Coder-0.5B-Instruct-f16.gguf)
+into Downloads. The CPU worker uses Accelerate and runs without a server.
+
+```sh
+bash scripts/build-mac.sh ~/Downloads/llama_cpp_python-0.3.7.tar.gz
+make smoke
+make baseline
+```
+
+Use MODEL and OUT to override paths. Each new output directory contains raw
+predictions, extracted SQL, full prompts, generation times and per-tag JSON
+metrics. Logs stay local. The runner refuses to overwrite predictions.
+Qwen ChatML carries a fixed SQLite instruction, compact schema and question.
+Two-shot inserts two fixed SFT examples. Oversize schemas retain whole lines
+ranked by question words. Greedy decoding stops at EOS or 256 tokens.
+Only an outer Markdown fence is stripped before grading. For an explicitly
+approved final comparison use `python -m queryforge.evaluate --final --model PATH --out DIR`
+in the virtualenv. Use `--mode zero` for an adapted GGUF.
 
 ## Grading contract
 

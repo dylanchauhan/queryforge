@@ -20,3 +20,5 @@ build/
 *.pth
 models/
 *.tar.gz
+*.bin
+*.ckpt
