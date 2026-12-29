@@ -15,6 +15,8 @@ def load(cfg, cpu=False):
         raise RuntimeError("Expected one BF16 CUDA GPU")
     kw = {"revision": cfg.get("revision")}
     tokenizer = AutoTokenizer.from_pretrained(cfg["model"], **kw)
+    # TRL tokenizes internally too. Qwen2 does not accept segment IDs.
+    tokenizer.model_input_names = ["input_ids", "attention_mask"]
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
     model = AutoModelForCausalLM.from_pretrained(
@@ -58,6 +60,9 @@ def compare(cfg, out, sft, grpo=None, cpu=False, limit=256):
     from safetensors import safe_open
     import hashlib
     out.mkdir(exist_ok=True, parents=True)
+    stats = Path(sft).parent / "stats.json"
+    if stats.exists():
+        cfg = dict(cfg, revision=json.loads(stats.read_text())["revision"])
     model, tokenizer = load(cfg, cpu)
     train = {e.id: e for e in read(CLEAN / "sft.jsonl")}
     demos = [train[i] for i in DEMO_IDS]

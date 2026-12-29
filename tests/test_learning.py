@@ -43,7 +43,6 @@ def test_tiny_pipeline(tmp_path, monkeypatch):
     raw.pre_tokenizer = pre_tokenizers.Whitespace()
     tok = PreTrainedTokenizerFast(tokenizer_object=raw, pad_token="<pad>", unk_token="<unk>",
                                  eos_token="<|im_end|>", additional_special_tokens=["<|im_start|>"])
-    tok.model_input_names = ["input_ids", "attention_mask"]
     tok.save_pretrained("tiny")
     torch.manual_seed(42)
     model = Qwen2ForCausalLM(Qwen2Config(vocab_size=len(tok), hidden_size=32,
@@ -64,6 +63,7 @@ def test_tiny_pipeline(tmp_path, monkeypatch):
     assert json.loads((out/"stats.json").read_text())["steps"] == 12
     adapter = out/"adapter"
     model, tok = backend.load(cfg, cpu=True)
+    assert "token_type_ids" not in tok("SELECT 1")
     model = backend.attach(model, adapter)
     pool = [row("p")]
     chosen = grpo.select(model, tok, pool, cfg, rl, out)

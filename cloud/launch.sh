@@ -31,11 +31,11 @@ if [[ $job == pilot || $job == grpo ]]; then
 fi
 pod "touch $remote/uploaded"
 pull() {
-    rsync -rz --timeout=90 --exclude='checkpoint-*' "$POD:$remote/output/" "$dest/" || return 1
+    rsync -rtz --timeout=90 --exclude='checkpoint-*' "$POD:$remote/output/" "$dest/" || return 1
     latest=$(pod "cd $remote/output && ls -dt checkpoint-*/trainer_state.json 2>/dev/null | head -1") || return 1
     if [[ $latest =~ ^checkpoint-([0-9]+)/trainer_state.json$ ]]; then
         # Mirror only a completed checkpoint into this job's dedicated, new directory.
-        rsync -rz --timeout=90 --delete "$POD:$remote/output/${latest%/*}/" "$dest/latest/" || return 1
+        rsync -rtz --timeout=90 --delete "$POD:$remote/output/${latest%/*}/" "$dest/latest/" || return 1
     fi
 }
 while true; do
