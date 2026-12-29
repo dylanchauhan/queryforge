@@ -1,0 +1,12 @@
+{
+  "seed": 42,
+  "generations": 4,
+  "pilot_steps": 10,
+  "full_steps": 150,
+  "pilot_candidates": 32,
+  "full_candidates": 256,
+  "temperature": 0.8,
+  "learning_rate": 0.000005,
+  "beta": 0.04,
+  "epsilon": 0.2
+}

@@ -35,7 +35,7 @@ def test_shared_prompt():
     assert text.endswith("<|im_start|>assistant\n")
     large = replace(E, schema="x"*2000+"\n"+E.schema)
     compact, truncated = prompt(large, len, limit=500)
-    assert truncated and E.schema in compact and E.question in compact and len(compact) <= 500
+    assert truncated and "a(id*)" in compact and E.question in compact and len(compact) <= 500
 
 
 def test_completion_only():

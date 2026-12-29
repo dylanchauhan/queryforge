@@ -30,14 +30,27 @@ def prompt(target, count, demos=(), limit=1024):
         return {w.rstrip("s") for w in re.findall("[a-z0-9]+", text.lower()) if len(w) > 2}
 
     terms = words(target.question)
-    lines = target.schema.splitlines()
-    ranked = sorted(lines, key=lambda line: (
-        line.startswith("FK "), -len(words(line.split("(")[0]) & terms),
-        -len(words(line) & terms)))
+    # Keep useful join edges with their endpoints instead of dropping a long FK line.
+    tables, _, links = target.schema.partition("\nFK ")
+    edges = [(link, {side.split(".")[0] for side in link.split("->")})
+             for link in links.split(", ") if link]
+    compact = [re.sub(r":(text|number|time|boolean|others)\b", "", line)
+               for line in tables.splitlines()]
+
+    def schema(lines):
+        names = {line.split("(")[0] for line in lines}
+        fk = [link for link, endpoints in edges if endpoints <= names]
+        return "\n".join(lines + (["FK " + ", ".join(fk)] if fk else []))
+
+    def priority(line):
+        name = line.split("(")[0]
+        return (-len(words(name) & terms), -len(words(line) & terms),
+                -sum(name in endpoints for _, endpoints in edges))
+
     kept = []
-    for line in ranked:
-        if count(render("\n".join(kept + [line]))) <= limit:
+    for line in sorted(compact, key=priority):
+        if count(render(schema(kept + [line]))) <= limit:
             kept.append(line)
     if not kept:
         raise ValueError("No schema line fits prompt budget")
-    return render("\n".join(kept)), True
+    return render(schema(kept)), True

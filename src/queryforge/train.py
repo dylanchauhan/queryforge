@@ -32,79 +32,122 @@ def estimate(times, n, cfg, rate):
                 hourly_usd=rate)
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("job", choices=["timing", "sft"])
-    parser.add_argument("--hourly", required=True, type=float)
-    parser.add_argument("--config", type=Path, default=Path("configs/sft.json"))
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--resume")
-    args = parser.parse_args()
-    if not 0 < args.hourly < math.inf or (args.resume and args.job == "timing"):
-        parser.error("Specify a positive GPU rate. Resume is only for SFT.")
-    cfg = json.loads(args.config.read_text())
+def projection(times, n, cfg, rate, remaining, evaluation):
+    stats = estimate(times, n, cfg, rate)
+    left = max(0, stats["full_steps"] - len(times))
+    forecast = 1.5 * (left * stats["steady_seconds"] + evaluation) + 90
+    stats.update(remaining_seconds=remaining, projected_remaining_s=forecast,
+                 projected_remaining_usd=forecast * rate / 3600, proceed=forecast <= remaining)
+    return stats
+
+
+def train(cfg, job, output, hourly, deadline=None, cpu=False):
     import torch
     from datasets import Dataset
     from peft import LoraConfig
-    from transformers import (AutoModelForCausalLM, AutoTokenizer, DataCollatorForSeq2Seq,
-                              TrainerCallback, set_seed)
+    from transformers import DataCollatorForSeq2Seq, TrainerCallback, set_seed
     from trl import SFTConfig, SFTTrainer
+    from .backend import load, TransformersWorker
 
-    if torch.cuda.device_count() != 1 or not torch.cuda.is_bf16_supported():
-        raise RuntimeError("Expected one BF16-capable CUDA GPU")
     set_seed(cfg["seed"])
-    args.output.mkdir(parents=True, exist_ok=True)
-    timing = args.job == "timing"
-    tokenizer = AutoTokenizer.from_pretrained(cfg["model"])
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
+    output.mkdir(parents=True, exist_ok=True)
+    model, tokenizer = load(cfg, cpu)
     rows = read(CLEAN / "sft.jsonl")
     encoded = [encode(e, tokenizer, cfg) for e in rows]
-    print("Truncated schemas", sum(t for _, t in encoded), flush=True)
     dataset = Dataset.from_list([r for r, _ in encoded])
-    model = AutoModelForCausalLM.from_pretrained(cfg["model"], torch_dtype=torch.bfloat16,
-                                                attn_implementation="sdpa")
+    eval_seconds = 0
+    if job == "combined":
+        # Probe a short and a long validation prompt before committing to a full run.
+        worker = TransformersWorker(model, tokenizer)
+        val = sorted(read(CLEAN / "validation.jsonl"), key=lambda e: len(e.schema))
+        durations = []
+        for e in (val[0], val[-1]):
+            text, _ = prompt(e, lambda s: worker.request(s)[0])
+            start = time.perf_counter()
+            _, tokens, _ = worker.request(text, cfg["completion"])
+            durations.append((time.perf_counter()-start)*max(1, 64/max(1, tokens)))
+        eval_seconds = max(durations)*len(val)*3
     model.config.use_cache = False
     lora = LoraConfig(task_type="CAUSAL_LM", r=cfg["rank"], lora_alpha=cfg["alpha"],
                       target_modules=cfg["targets"], lora_dropout=cfg["dropout"])
     settings = SFTConfig(
-        output_dir=str(args.output), logging_dir=str(args.output / "events"),
-        report_to=["tensorboard"], logging_steps=1, seed=cfg["seed"], bf16=True,
+        output_dir=str(output), logging_dir=str(output / "events"),
+        report_to=["tensorboard"], logging_steps=1, seed=cfg["seed"], bf16=not cpu, use_cpu=cpu,
         max_length=cfg["prompt"]+cfg["completion"], dataset_kwargs={"skip_prepare_dataset": True},
         per_device_train_batch_size=cfg["batch"], gradient_accumulation_steps=cfg["accumulate"],
         learning_rate=cfg["learning_rate"], num_train_epochs=cfg["epochs"],
-        max_steps=10 if timing else -1, warmup_ratio=0.03, gradient_checkpointing=True,
+        max_steps=10 if job == "timing" else -1, warmup_ratio=0.03, gradient_checkpointing=not cpu,
         gradient_checkpointing_kwargs={"use_reentrant": False}, save_strategy="steps",
-        save_steps=10 if timing else cfg["save_steps"], save_total_limit=2,
+        save_steps=cfg["save_steps"], save_total_limit=1,
         optim="adamw_torch", save_safetensors=True)
     times = []
+    gate = {}
+
+    def peak():
+        if cpu:
+            return {}
+        return dict(peak_allocated_gib=torch.cuda.max_memory_allocated()/2**30,
+                    peak_reserved_gib=torch.cuda.max_memory_reserved()/2**30)
 
     class Clock(TrainerCallback):
         def on_step_begin(self, args, state, control, **kwargs):
-            torch.cuda.synchronize()
+            if not cpu:
+                torch.cuda.synchronize()
             self.start = time.perf_counter()
 
         def on_step_end(self, args, state, control, **kwargs):
-            torch.cuda.synchronize()
+            if not cpu:
+                torch.cuda.synchronize()
             times.append(time.perf_counter() - self.start)
+            if state.global_step == 10:
+                left = deadline-time.time() if deadline else 0
+                gate.update(projection(times.copy(), len(rows), cfg, hourly, left, eval_seconds))
+                gate.update(peak(), eval_estimate_s=eval_seconds, revision=model.config._commit_hash)
+                (output / "timing.json").write_text(json.dumps(gate, indent=2))
+                print(json.dumps(gate), flush=True)
+                control.should_save = True
+                if job == "combined" and not gate["proceed"]:
+                    control.should_training_stop = True
 
     trainer = SFTTrainer(model=model, args=settings, processing_class=tokenizer,
                          train_dataset=dataset, peft_config=lora, callbacks=[Clock()],
                          data_collator=DataCollatorForSeq2Seq(tokenizer, pad_to_multiple_of=8))
     started = time.perf_counter()
-    torch.cuda.reset_peak_memory_stats()
-    trainer.train(resume_from_checkpoint=args.resume)
-    if timing and len(times) != 10:
-        raise RuntimeError("Incomplete timing sample")
-    stats = estimate(times, len(rows), cfg, args.hourly) if len(times) > 1 else {}
-    stats.update(gpu=torch.cuda.get_device_name(), peak_allocated_gib=torch.cuda.max_memory_allocated()/2**30,
-                 peak_reserved_gib=torch.cuda.max_memory_reserved()/2**30,
-                 run_seconds=time.perf_counter()-started, revision=model.config._commit_hash,
-                 config=cfg)
-    if not timing:
-        trainer.save_model(str(args.output / "adapter"))
-    (args.output / "stats.json").write_text(json.dumps(stats, indent=2))
-    print(json.dumps(stats), flush=True)
+    if not cpu:
+        torch.cuda.reset_peak_memory_stats()
+    trainer.train()
+    if job in ("timing", "combined") and not gate:
+        raise RuntimeError("Incomplete timing check")
+    complete = job != "timing" and (job != "combined" or gate["proceed"])
+    stats = dict(steps=len(times), run_seconds=time.perf_counter()-started,
+                 gpu=None if cpu else torch.cuda.get_device_name(), config=cfg,
+                 complete=complete, revision=model.config._commit_hash, **peak())
+    if complete:
+        trainer.save_model(str(output / "adapter"))
+    (output / "stats.json").write_text(json.dumps(stats, indent=2))
+    return complete
+
+
+def main():
+    import gc
+    import torch
+    from .backend import compare
+    p = argparse.ArgumentParser()
+    p.add_argument("job", choices=["timing", "sft", "combined"])
+    p.add_argument("--hourly", required=True, type=float)
+    p.add_argument("--config", type=Path, default=Path("configs/sft.json"))
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--deadline", type=float)
+    args = p.parse_args()
+    if not 0 < args.hourly <= 20 or (args.job == "combined" and not args.deadline):
+        p.error("Expected valid price and a deadline for combined jobs")
+    cfg = json.loads(args.config.read_text())
+    complete = train(cfg, args.job, args.output, args.hourly, args.deadline)
+    if args.job == "combined" and complete:
+        gc.collect()
+        torch.cuda.empty_cache()
+        cfg["revision"] = json.loads((args.output / "stats.json").read_text())["revision"]
+        compare(cfg, args.output / "validation", args.output / "adapter")
 
 
 if __name__ == "__main__":

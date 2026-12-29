@@ -61,17 +61,17 @@ def extract(raw):
     return (fenced[1] if fenced else raw).strip()
 
 
-def run(worker, rows, demos, root, path, model_hash):
+def run(worker, rows, demos, root, path, model_hash, limit=256, variant=None):
     records = []
     with path.open("x") as stream:
         for e in rows:
             text, truncated = prompt(e, lambda s: worker.request(s)[0], demos)
             start = time.perf_counter()
-            n, generated, raw = worker.request(text, 256)
+            n, generated, raw = worker.request(text, limit)
             elapsed = time.perf_counter() - start
             sql = extract(raw)
             result = grade(sql, e.sql, [root / p for p in e.databases])
-            item = dict(id=e.id, db_id=e.db_id, model_sha256=model_hash,
+            item = dict(id=e.id, db_id=e.db_id, model_sha256=model_hash, variant=variant,
                         demo_ids=[d.id for d in demos], prompt=text,
                         raw=raw, sql=sql, tags=classify(e.sql), status=result.status,
                         seconds=elapsed, tokens_in=n, tokens_out=generated, truncated=truncated)
