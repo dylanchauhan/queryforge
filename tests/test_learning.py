@@ -65,6 +65,7 @@ def test_tiny_pipeline(tmp_path, monkeypatch):
     model, tok = backend.load(cfg, cpu=True)
     assert "token_type_ids" not in tok("SELECT 1")
     model = backend.attach(model, adapter)
+    assert "peft_config" not in vars(model)
     pool = [row("p")]
     chosen = grpo.select(model, tok, pool, cfg, rl, out)
     # Random generations rarely solve SQL. Exercise optimization independently.

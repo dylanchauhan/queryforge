@@ -1,7 +1,7 @@
 # QueryForge
 
 Can a small code model learn to write better SQLite queries from execution feedback?
-The repository includes cleaned Spider splits, local Qwen evaluation, execution rewards and a cloud LoRA timing job. See [validation results](RESULTS.md) and the [GPU launch guide](cloud/README.md).
+The repository includes cleaned Spider splits, local Qwen evaluation, execution rewards a budget-gated LoRA job and GRPO pilot. See [validation results](RESULTS.md) and the [GPU launch guide](cloud/README.md).
 
 ## Run locally
 
@@ -79,11 +79,24 @@ Use MODEL and OUT to override paths. Each new output directory contains raw
 predictions, extracted SQL, full prompts, generation times and per-tag JSON
 metrics. Logs stay local. The runner refuses to overwrite predictions.
 Qwen ChatML carries a fixed SQLite instruction, compact schema and question.
-Two-shot inserts two fixed SFT examples. Oversize schemas retain whole lines
-ranked by question words. Greedy decoding stops at EOS or 256 tokens.
-Only an outer Markdown fence is stripped before grading. For an explicitly
-approved final comparison use `python -m queryforge.evaluate --final --model PATH --out DIR`
-in the virtualenv. Use `--mode zero` for an adapted GGUF.
+Two-shot inserts two fixed SFT examples. Oversize schemas compact type labels and retain foreign keys between selected tables. Greedy decoding stops at EOS or 256 tokens.
+Only an outer Markdown fence is stripped before grading. The Mac runner is for local diagnostics. Paired training comparisons use
+`queryforge.backend` with a fresh Transformers BF16 base, merged SFT and
+optionally a GRPO adapter on top of SFT. All variants use the same greedy
+generation configuration. GPU benchmarks have not been run.
+
+## Training and verification
+
+- [Cloud guide](cloud/README.md) covers `make timing`, `make combined`,
+  `make pilot` and `make grpo`. Use a dedicated, separately approved Pod.
+- `src/queryforge/train.py` masks the prompt and trains attention LoRA.
+  `src/queryforge/grpo.py` selects partially solved training prompts, samples
+  groups of four and logs SQL rewards. The pilot stops at ten optimizer steps.
+- `src/queryforge/objective.py` implements the clipped loss and group advantages.
+  CPU CI runs the pinned stack with a random tiny Qwen2 and compares TRL
+  advantages, loss and gradients. Local tests skip that module without torch.
+- The [measured results](RESULTS.md) include the original error audit and
+  the rerun after preserving schema links.
 
 ## Grading contract
 

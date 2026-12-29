@@ -127,3 +127,40 @@ def test_screening():
     assert not mixed([Grade("correct")]*4)
     assert not mixed([Grade("invalid"), Grade("wrong")]*2)
     assert mixed([Grade("correct"), Grade("wrong")]*2)
+
+
+def test_upload_only_selected_databases(tmp_path, monkeypatch):
+    import shutil
+    from queryforge.transfer import inputs
+    from queryforge.data import save
+    from queryforge.validate import CLEAN, RAW
+    from queryforge.grpo import SYNTH
+    for path in ("cloud/requirements.txt", "configs/sft.json", "configs/grpo.json"):
+        (tmp_path / path).parent.mkdir(exist_ok=True)
+        shutil.copy(path, tmp_path / path)
+    monkeypatch.chdir(tmp_path)
+    RAW.mkdir(parents=True)
+    SYNTH.mkdir(parents=True)
+    (RAW / "db.sqlite").touch()
+    (RAW / "unused.sqlite").touch()
+    (RAW / "val.sqlite").touch()
+    for db in ("a.sqlite", "b.sqlite"):
+        (SYNTH / db).touch()
+    save(CLEAN, {"sft": [E], "grpo": [E]*24,
+                 "validation": [replace(E, databases=("val.sqlite",))]})
+    save(SYNTH, {"grpo": [replace(E, source="synthetic",
+                                 databases=("a.sqlite", "b.sqlite"))]*12})
+    def databases(job):
+        return {p.name for p in inputs(job, tmp_path) if p.suffix == ".sqlite"}
+    assert not databases("timing")
+    assert databases("combined") == {"val.sqlite"}
+    assert databases("pilot") == {"a.sqlite", "b.sqlite", "db.sqlite"}
+
+
+def test_audit_first_failure(tmp_path):
+    from queryforge.audit import diagnose
+    db = tmp_path / "example.sqlite"
+    db.touch()
+    assert diagnose(dict(tokens_out=5, raw="SELECT missing"), db) == "no such column"
+    assert diagnose(dict(tokens_out=256, raw="SELECT"), db) == "length_limit"
+    assert diagnose(dict(tokens_out=12, raw="Explanation: SELECT 1"), db) == "non_sql_prefix"

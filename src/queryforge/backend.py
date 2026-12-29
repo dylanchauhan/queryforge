@@ -27,7 +27,13 @@ def load(cfg, cpu=False):
 
 def attach(model, path):
     from peft import PeftModel
-    return PeftModel.from_pretrained(model, str(path), is_trainable=False).merge_and_unload()
+    merged = PeftModel.from_pretrained(model, str(path), is_trainable=False).merge_and_unload()
+    if any("lora_" in key for key, _ in merged.named_parameters()):
+        raise RuntimeError("Incomplete adapter merge")
+    # PEFT 0.17 can leave the old registry on an otherwise plain model.
+    if "peft_config" in vars(merged):
+        del merged.peft_config
+    return merged
 
 
 class TransformersWorker:
