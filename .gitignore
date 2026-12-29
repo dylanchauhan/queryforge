@@ -14,3 +14,9 @@ runs/
 checkpoints/
 dist/
 build/
+*.gguf
+*.safetensors
+*.pt
+*.pth
+models/
+*.tar.gz

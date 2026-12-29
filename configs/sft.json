@@ -1,0 +1,15 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+  "seed": 42,
+  "prompt": 1024,
+  "completion": 256,
+  "rank": 16,
+  "alpha": 32,
+  "dropout": 0.05,
+  "targets": ["q_proj", "k_proj", "v_proj", "o_proj"],
+  "batch": 2,
+  "accumulate": 4,
+  "learning_rate": 0.0002,
+  "epochs": 1,
+  "save_steps": 25
+}

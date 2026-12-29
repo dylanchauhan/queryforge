@@ -12,3 +12,15 @@ synthetic:
 	$(VENV) -m queryforge.prepare synthetic
 spider:
 	$(VENV) -m queryforge.prepare spider --root "$(SPIDER)"
+
+MODEL ?= $(HOME)/Downloads/Qwen2.5-Coder-0.5B-Instruct-f16.gguf
+OUT ?= runs/base-$(shell date +%Y%m%d-%H%M%S)
+.PHONY: validate smoke baseline timing sft
+validate:
+	$(VENV) -m queryforge.validate
+smoke:
+	$(VENV) -m queryforge.evaluate --model "$(MODEL)" --out "$(OUT)" --smoke
+baseline:
+	$(VENV) -m queryforge.evaluate --model "$(MODEL)" --out "$(OUT)"
+timing sft:
+	bash cloud/launch.sh $@
