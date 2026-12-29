@@ -1,0 +1,16 @@
+.venv/
+.queryforge-git/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+.DS_Store
+.env*
+data/
+*.sqlite*
+*.db
+runs/
+checkpoints/
+dist/
+build/
