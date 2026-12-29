@@ -45,7 +45,7 @@ def select(model, tokenizer, pool, cfg, rl, output):
         for e in pool:
             text, _ = prompt(e, lambda s: len(tokenizer.encode(s, add_special_tokens=False)),
                              limit=cfg["prompt"])
-            x = tokenizer(text, add_special_tokens=False, return_tensors="pt").to(model.device)
+            x = tokenizer(text, add_special_tokens=False, return_token_type_ids=False, return_tensors="pt").to(model.device)
             generated = model.generate(**x, do_sample=True, temperature=rl["temperature"],
                                        num_return_sequences=4, top_p=1., top_k=0,
                                        max_new_tokens=cfg["completion"],
@@ -116,7 +116,7 @@ def main():
     rl = json.loads(Path("configs/grpo.json").read_text())
     set_seed(rl["seed"])
     phase = "pilot" if args.job == "pilot" else "full"
-    pool = candidates(rl[phase + "_candidates"], rl["seed"])
+    pool = read(Path("pool.jsonl"))
     cfg["revision"] = json.loads((args.sft.parent / "stats.json").read_text())["revision"]
     model, tokenizer = load(cfg)
     model = attach(model, args.sft)

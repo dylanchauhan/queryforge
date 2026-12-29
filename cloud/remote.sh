@@ -30,14 +30,21 @@ trap 'exit 143' TERM INT
 job=$1
 rate=$2
 limit=$3
+export QF_DEADLINE=$(( $(date +%s) + limit ))
 export HF_HOME=/workspace/qf-cache PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES=0
 export PIP_NO_CACHE_DIR=1
 timeout -k 15s "${limit}s" bash -eu -c '
+  # Install the stop trap before the data transfer. A lost SSH session cannot
+  # leave a waiting job running indefinitely.
+  until test -f uploaded; do sleep 1; done
   python3 -m venv /workspace/qf-venv
   source /workspace/qf-venv/bin/activate
   python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu128
   python -m pip install -r cloud/requirements.txt
   python -m pip check
   python -m pip freeze > output/environment.txt
-  python -m queryforge.train "$1" --hourly "$2" --output output
+  case "$1" in
+    pilot|grpo) python -m queryforge.grpo "$1" --output output --sft init/adapter ;;
+    *) python -m queryforge.train "$1" --hourly "$2" --deadline "$QF_DEADLINE" --output output ;;
+  esac
 ' _ "$job" "$rate"

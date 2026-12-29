@@ -101,3 +101,29 @@ def test_stop_on_exit(tmp_path, rc):
     assert (tmp_path / "output/exit-code").read_text().strip() == str(rc)
     assert '/fixture/action' in (tmp_path / "called").read_text()
     assert '"action":"stop"' in (tmp_path / "called").read_text()
+
+
+def test_prompt_fks_survive_overflow():
+    e = replace(E, schema="a(id:number*)\nb(a_id:number)\n"+"x"*1000+"\nFK b.a_id->a.id")
+    text, cut = prompt(e, len, limit=450)
+    assert cut and "FK b.a_id->a.id" in text
+    assert "a(id*)" in text and "b(a_id)" in text
+
+
+def test_runtime_and_cost_gate():
+    from queryforge.train import projection
+    from queryforge.transfer import runtime
+    with pytest.raises(ValueError):
+        runtime("combined", 1, 6, 15)
+    assert runtime("combined", 1, 2, 0) == 7020
+    cfg = json.loads(Path("configs/sft.json").read_text())
+    assert not projection([2]*10, 2000, cfg, 1, 200, 100)["proceed"]
+    assert projection([2]*10, 2000, cfg, 1, 1200, 100)["proceed"]
+
+
+def test_screening():
+    from queryforge.grader import Grade
+    from queryforge.grpo import mixed
+    assert not mixed([Grade("correct")]*4)
+    assert not mixed([Grade("invalid"), Grade("wrong")]*2)
+    assert mixed([Grade("correct"), Grade("wrong")]*2)

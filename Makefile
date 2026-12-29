@@ -15,12 +15,12 @@ spider:
 
 MODEL ?= $(HOME)/Downloads/Qwen2.5-Coder-0.5B-Instruct-f16.gguf
 OUT ?= runs/base-$(shell date +%Y%m%d-%H%M%S)
-.PHONY: validate smoke baseline timing sft
+.PHONY: validate smoke baseline timing sft combined pilot grpo
 validate:
 	$(VENV) -m queryforge.validate
 smoke:
 	$(VENV) -m queryforge.evaluate --model "$(MODEL)" --out "$(OUT)" --smoke
 baseline:
 	$(VENV) -m queryforge.evaluate --model "$(MODEL)" --out "$(OUT)"
-timing sft:
+timing sft combined pilot grpo:
 	bash cloud/launch.sh $@
