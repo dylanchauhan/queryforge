@@ -1,4 +1,6 @@
 """Verify the original release and derive clean, fixed-size training splits."""
+from collections import defaultdict
+from itertools import combinations
 import hashlib
 import json
 import sqlite3
@@ -6,16 +8,21 @@ from pathlib import Path
 
 from .data import Example, save, spider
 from .grader import classify, grade
+from .prompt import DEMO_IDS
 
 CLEAN = Path("data/clean")
 RAW = Path("data/spider")
 PREP = Path("data/prepared/spider")
-HOLDOUT = {"cre_Docs_and_Epenses", "baseball_1", "insurance_fnol", "game_injury"}
 
 
 def read(path):
     with path.open() as stream:
-        return [Example(**json.loads(line)) for line in stream]
+        rows = []
+        for line in stream:
+            item = json.loads(line)
+            item["databases"] = tuple(item["databases"])
+            rows.append(Example(**item))
+        return rows
 
 
 def question(e):
@@ -33,62 +40,82 @@ def check(e):
 
 
 def verify(groups):
-    for a, b in (("sft", "grpo"), ("sft", "validation"), ("grpo", "validation"),
-                 ("sft", "test"), ("grpo", "test"), ("validation", "test")):
+    for a, b in combinations(groups, 2):
         left, right = groups[a], groups[b]
         shared = {e.db_id for e in left} & {e.db_id for e in right}
-        if shared and (a, b) != ("sft", "grpo"):
+        if shared:
             raise ValueError(f"Database leakage between {a} and {b}")
         if set(map(question, left)) & set(map(question, right)):
             raise ValueError(f"Question leakage between {a} and {b}")
         print(a, b, len(shared), "shared databases, 0 shared questions")
 
 
+def allocate(rows, config):
+    """Rows are clean and in seeded order. Assign whole DBs before capping rows."""
+    by_db = defaultdict(list)
+    for e in rows:
+        by_db[e.db_id].append(e)
+    demos = {e.db_id for e in rows if e.id in DEMO_IDS}
+    rule = config["validation"]
+    size = rule["per_database"]
+    ordered = sorted(by_db, key=lambda db: hashlib.sha256(
+        f"{config['seed']}:{db}".encode()).digest())
+    held = set()
+    for db in ordered:
+        if db in demos or not size <= len(by_db[db]) <= rule["max_pool"]:
+            continue
+        tags = {tag for e in by_db[db][:size] for tag in classify(e.sql)}
+        if {"simple", "join", "nested"} <= tags:
+            held.add(db)
+            if len(held) == rule["databases"]:
+                break
+    if len(held) != rule["databases"]:
+        raise ValueError("Insufficient eligible validation databases")
+
+    supervised = demos.copy()
+    capacity = sum(len(by_db[db]) for db in supervised)
+    for db in ordered:
+        if capacity >= config["sft"]:
+            break
+        if db not in held | demos:
+            supervised.add(db)
+            capacity += len(by_db[db])
+    reserved = supervised | held
+    groups = {
+        "validation": [e for db in ordered if db in held for e in by_db[db][:size]],
+        "sft": [e for e in rows if e.db_id in supervised][:config["sft"]],
+        "grpo": [e for e in rows if e.db_id not in reserved][:config["grpo"]],
+    }
+    for name in ("sft", "grpo"):
+        if len(groups[name]) != config[name]:
+            raise ValueError(f"Insufficient capacity for {name}")
+    if not set(DEMO_IDS) <= {e.id for e in groups["sft"]}:
+        raise ValueError("Missing SFT demonstrations")
+    return groups
+
+
 def main():
     config = json.loads(Path("configs/splits.json").read_text())
-    pool = spider(RAW, dict(config, grpo=config["grpo"] + 400))
-    original = {}
-    issues = {}
+    source = spider(RAW, config, full_pool=True)
+    # Verify frozen identity without executing test queries.
+    if hashlib.sha256((PREP / "test.jsonl").read_bytes()).hexdigest() != (
+        "405a7fc4306df21acc8b8977a1c507b823f5431a9baf0b909a73c3d77f73af90"
+    ):
+        raise ValueError("Frozen Spider test file changed")
     for name in ("sft", "grpo", "test"):
-        path = PREP / f"{name}.jsonl"
-        if name == "test" and hashlib.sha256(path.read_bytes()).hexdigest() != (
-            "405a7fc4306df21acc8b8977a1c507b823f5431a9baf0b909a73c3d77f73af90"
-        ):
-            raise ValueError("Frozen Spider test file changed")
-        rows = original[name] = read(path)
-        expected = pool[name][:len(rows)]
-        if [e.id for e in rows] != [e.id for e in expected] or any(
-            (x.question, x.sql, x.schema, x.db_id, tuple(x.databases)) !=
-            (y.question, y.sql, y.schema, y.db_id, y.databases)
-            for x, y in zip(rows, expected)
-        ) or len(rows) != (200 if name == "test" else config[name]):
+        if read(PREP / f"{name}.jsonl") != source[name]:
             raise ValueError(f"Prepared rows differ from Spider: {name}")
-        bad = {e.id: error for e in rows if (error := check(e))}
-        print(name, len(rows) - len(bad), "correct of", len(rows), bad, flush=True)
-        if name == "test" and bad:
-            raise ValueError("Invalid test references")
-        issues.update(bad)
-
-    groups = {"validation": [], "sft": [], "grpo": [], "test": original["test"]}
     seen = set()
-    for name in ("sft", "grpo"):
-        for e in original[name]:
-            if e.id in issues or question(e) in seen:
-                continue
-            seen.add(question(e))
-            groups["validation" if e.db_id in HOLDOUT else name].append(e)
-    reserves = iter(pool["grpo"][config["grpo"]:])
-    for name in ("sft", "grpo"):
-        while len(groups[name]) < config[name]:
-            e = next(reserves)
-            if e.db_id in HOLDOUT or question(e) in seen or check(e):
-                continue
-            groups[name].append(e)
-            seen.add(question(e))
-    if {e.db_id for e in groups["validation"]} != HOLDOUT:
-        raise ValueError("Incomplete validation holdout")
-    verify(groups)
-    save(CLEAN, {k: v for k, v in groups.items() if k != "test"})
+    rows = []
+    for e in source["pool"]:
+        if question(e) in seen or check(e):
+            continue
+        rows.append(e)
+        seen.add(question(e))
+    print("Usable rows", len(rows), "of", len(source["pool"]))
+    groups = allocate(rows, config)
+    verify(dict(groups, test=source["test"]))
+    save(CLEAN, groups, expected=json.loads(Path("configs/clean.json").read_text()))
     print("Verified", {k: len(v) for k, v in groups.items()})
 
 

@@ -24,6 +24,9 @@ def inputs(job, directory):
     files += sorted(Path("src/queryforge").glob("*.py"))
     manifest = json.loads((CLEAN / "manifest.json").read_text())
 
+    if manifest != json.loads(Path("configs/clean.json").read_text()):
+        raise ValueError("Stale clean split. Rebuild with make validate.")
+
     def checked(name):
         path = CLEAN / name
         if hashlib.sha256(path.read_bytes()).hexdigest() != manifest[name]:

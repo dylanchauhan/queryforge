@@ -58,11 +58,34 @@ print(classify(example.sql), reward(example.sql, example, root))
 
 ## Validation and Mac evaluation
 
-Run `make validate` after `make spider`. This checks every original reference,
-reports invalid SQL, holds out four training databases, removes duplicate
-questions and backfills both training stages from unused training rows.
-Use **data/clean/** for SFT, GRPO and validation. The original files stay intact.
-The frozen tests remain under data/prepared and are reserved for final reporting.
+Run `make validate` after preparing Spider in `data/spider`. If migrating
+from the 113-row split, archive the old `data/clean` directory under a fresh
+name in `runs/` first. The writer refuses to overwrite changed data.
+Only **data/clean/** supplies Spider training and validation rows. Prepared
+SFT and GRPO files above are source snapshots and can share databases.
+Both frozen tests stay in `data/prepared/` and are excluded from training.
+
+### Reproducible selection
+
+1. Use the entire training pool. Order rows by SHA-256 of `42:<zero-based index>`,
+   keep the first unique question and SQL per database, check references with
+   SQLGlot and read-only SQLite, and keep the first usable occurrence of each
+   case-folded, whitespace-normalized question across databases.
+2. Order databases by SHA-256 of `42:<db_id>`. Reserve the two demonstration
+   databases for SFT. Take the first 15 remaining databases with 20–30 usable
+   rows whose first 20 include simple, join and nested reference tags.
+   Score those 20 per database, keeping the entire database out of training.
+   The upper bound limits how many examples we discard from a pool of 3,966.
+   This is a balanced diagnostic sample biased toward medium-size question
+   pools and diverse SQL. It need not represent all Spider schemas.
+3. Add remaining databases in that same order to the demonstration databases
+   until SFT has capacity for 2,000. Take the first 2,000 in seeded row order.
+   Draw 1,500 GRPO rows in seeded order from the remaining databases.
+   Unused rows never cross database boundaries. Check all six pairs including
+   the Spider test for shared databases and normalized questions.
+4. `configs/splits.json` holds the parameters. `configs/clean.json` pins the
+   three file hashes during validation and cloud preflight. Investigate any
+   mismatch before training. No predictions enter the selection rule.
 
 For Apple Silicon with Xcode Command Line Tools, download the
 [llama-cpp-python 0.3.7 source archive](https://pypi.org/project/llama-cpp-python/0.3.7/#files)
@@ -72,7 +95,8 @@ into Downloads. The CPU worker uses Accelerate and runs without a server.
 ```sh
 bash scripts/build-mac.sh ~/Downloads/llama_cpp_python-0.3.7.tar.gz
 make smoke
-make baseline
+make baseline OUT=runs/expanded
+.venv/bin/python -m queryforge.audit --paired runs/expanded/validation-{zero,few}.jsonl
 ```
 
 Use MODEL and OUT to override paths. Each new output directory contains raw

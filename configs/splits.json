@@ -2,6 +2,7 @@
   "seed": 42,
   "sft": 2000,
   "grpo": 1500,
+  "validation": {"databases": 15, "per_database": 20, "max_pool": 30},
   "dev_size": 1034,
   "dev_indices": [
     3,

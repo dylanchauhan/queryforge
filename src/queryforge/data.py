@@ -38,7 +38,7 @@ def schema(table):
     return "\n".join(lines)
 
 
-def spider(root, config):
+def spider(root, config, *, full_pool=False):
     def read(name):
         return json.loads((root / name).read_text(encoding="utf8"))
 
@@ -77,11 +77,13 @@ def spider(root, config):
     n, m = config["sft"], config["grpo"]
     if len(pool) < n + m:
         raise ValueError("Insufficient unique Spider training examples")
+    if full_pool:
+        result["pool"] = pool
     result.update(sft=pool[:n], grpo=pool[n:n + m])
     return result
 
 
-def save(directory, splits):
+def save(directory, splits, *, expected=None):
     files = {}
     for name, examples in splits.items():
         files[name + ".jsonl"] = "".join(
@@ -89,6 +91,8 @@ def save(directory, splits):
             for e in examples
         ).encode()
     manifest = {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
+    if expected is not None and manifest != expected:
+        raise ValueError("Unexpected split hashes. Check source data and reference failures.")
     files["manifest.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
     directory.mkdir(parents=True, exist_ok=True)
     for name, content in files.items():

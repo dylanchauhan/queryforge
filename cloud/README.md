@@ -6,7 +6,11 @@ Volume storage can still incur charges. Confirm **Stopped** in the console.
 
 ## Before starting the meter
 
-Use the prepared clean splits. On this Mac run `make test` and check that
+Use the clean 300-question split from `make validate`. Local preflight rejects
+a manifest that differs from `configs/clean.json`. Combined mode sends 2,000 SFT
+rows and 20 validation rows per database across 15 databases, plus those 15
+SQLite files. Its timing gate projects 900 validation generations across three
+variants. The 1,500 Spider GRPO rows are reserved for separate jobs. On this Mac run `make test` and check that
 `data/clean/manifest.json` exists. New clones need the data preparation steps in
 the main README first. Check the exact local upload plan without contacting Runpod.
 

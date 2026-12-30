@@ -16,16 +16,43 @@ E = Example("a", "spider", "db", ("db.sqlite",), "a(id:number*)", "Count a", "SE
 
 
 def test_disjoint_questions_and_databases():
-    groups = {"sft": [E], "grpo": [replace(E, question="Something else")],
+    groups = {"sft": [E], "grpo": [replace(E, db_id="b", question="Something else")],
               "validation": [], "test": []}
     verify(groups)
-    groups["grpo"] = [replace(E, question="COUNT   a ")]
+    groups["grpo"] = [replace(E, db_id="b", question="COUNT   a ")]
     with pytest.raises(ValueError, match="Question leakage"):
         verify(groups)
-    groups["grpo"] = []
-    groups["validation"] = [replace(E, question="Different")]
+
+
+@pytest.mark.parametrize("left,right", [
+    ("sft", "grpo"), ("sft", "validation"), ("grpo", "validation"),
+    ("sft", "test"), ("grpo", "test"), ("validation", "test"),
+])
+def test_no_database_exceptions(left, right):
     with pytest.raises(ValueError, match="Database leakage"):
-        verify(groups)
+        verify({left: [E], right: [replace(E, question="Different")]})
+
+
+def test_seeded_allocation():
+    from collections import Counter
+    from queryforge.validate import allocate
+    from queryforge.prompt import DEMO_IDS
+    config = json.loads(Path("configs/splits.json").read_text())
+    queries = ["SELECT 1", "SELECT * FROM a JOIN b ON a.id=b.id",
+               "SELECT * FROM a WHERE id IN (SELECT id FROM b)"]
+    rows = [replace(E, db_id=str(i // 25), id=DEMO_IDS[i] if i < 2 else str(i),
+                    sql=queries[i % 3], question=str(i)) for i in range(4000)]
+    groups = allocate(rows, config)
+    assert groups == allocate(rows, config)
+    assert groups != allocate(rows, dict(config, seed=43))
+    verify(groups)
+    assert set(DEMO_IDS) <= {e.id for e in groups["sft"]}
+    assert len(groups["sft"]) == 2000 and len(groups["grpo"]) == 1500
+    assert sorted(Counter(e.db_id for e in groups["validation"]).values()) == [20]*15
+    with pytest.raises(ValueError, match="eligible"):
+        allocate([replace(e, sql="SELECT 1") for e in rows], config)
+    with pytest.raises(ValueError, match="capacity"):
+        allocate(rows, dict(config, grpo=2000))
 
 
 def test_shared_prompt():
@@ -150,6 +177,12 @@ def test_upload_only_selected_databases(tmp_path, monkeypatch):
                  "validation": [replace(E, databases=("val.sqlite",))]})
     save(SYNTH, {"grpo": [replace(E, source="synthetic",
                                  databases=("a.sqlite", "b.sqlite"))]*12})
+    lock = Path("configs/clean.json")
+    lock.write_text("{}")
+    with pytest.raises(ValueError, match="Stale"):
+        inputs("combined", tmp_path)
+    shutil.copy(CLEAN / "manifest.json", lock)
+
     def databases(job):
         return {p.name for p in inputs(job, tmp_path) if p.suffix == ".sqlite"}
     assert not databases("timing")
@@ -164,3 +197,26 @@ def test_audit_first_failure(tmp_path):
     assert diagnose(dict(tokens_out=5, raw="SELECT missing"), db) == "no such column"
     assert diagnose(dict(tokens_out=256, raw="SELECT"), db) == "length_limit"
     assert diagnose(dict(tokens_out=12, raw="Explanation: SELECT 1"), db) == "non_sql_prefix"
+
+
+def test_spider_difficulty():
+    from queryforge.difficulty import difficulty
+    sql = {"from": {"table_units": ["a"], "conds": []}, "where": [], "groupBy": [],
+           "having": [], "orderBy": [], "limit": None, "select": [False, [[0, None]]],
+           "union": None, "except": None, "intersect": None}
+    assert difficulty(sql) == "easy"
+    assert difficulty(dict(sql, union=sql)) == "hard"
+    sql.update(orderBy=["asc", [[0, [0, 1, False], None]]], limit=1)
+    assert difficulty(sql) == "medium"
+    assert difficulty(dict(sql, union=sql)) == "extra"
+    assert difficulty(dict(sql, groupBy=[[0, 1, False]])) == "hard"
+
+
+def test_paired_database_resampling():
+    from queryforge.audit import clustered_intervals
+    report = {"by_database": {"a": {"correct": 2}, "b": {"invalid": 2}}}
+    intervals = clustered_intervals(report, report)
+    assert intervals["first"] == [0, 1]
+    assert intervals["second_minus_first"] == [0, 0]
+    with pytest.raises(ValueError, match="Mismatched"):
+        clustered_intervals(report, {"by_database": {"a": {"wrong": 1}, "b": {}}})
