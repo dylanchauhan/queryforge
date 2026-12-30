@@ -32,11 +32,14 @@ rate=$2
 limit=$3
 export QF_DEADLINE=$(( $(date +%s) + limit ))
 export HF_HOME=/workspace/qf-cache PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES=0
-export PIP_NO_CACHE_DIR=1
+export PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1
 timeout -k 15s "${limit}s" bash -eu -c '
   # Install the stop trap before the data transfer. A lost SSH session cannot
   # leave a waiting job running indefinitely.
   until test -f uploaded; do sleep 1; done
+  if [ "$1" = combined ]; then
+      python3 -m queryforge.preflight
+  fi
   python3 -m venv /workspace/qf-venv
   source /workspace/qf-venv/bin/activate
   python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cu128

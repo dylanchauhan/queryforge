@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .evaluate import run
 from .prompt import DEMO_IDS
+from .preflight import check_predictions
 from .validate import CLEAN, RAW, read
 
 
@@ -75,7 +76,9 @@ def compare(cfg, out, sft, grpo=None, cpu=False, limit=256):
     rows = read(CLEAN / "validation.jsonl")
     meta = dict(model=cfg["model"], revision=model.config._commit_hash,
                 precision=str(model.dtype), engine=transformers.__version__,
-                torch=torch.__version__, decoding="greedy", limit=limit)
+                torch=torch.__version__, decoding="greedy", limit=limit, do_sample=False,
+                num_beams=1, validation_rows=len(rows),
+                validation_sha256=hashlib.sha256((CLEAN / "validation.jsonl").read_bytes()).hexdigest())
     for label, path, examples in [("base", None, []), ("few", None, demos),
                                   ("sft", sft, []), ("grpo", grpo, [])]:
         if label == "grpo" and path is None:
@@ -90,6 +93,8 @@ def compare(cfg, out, sft, grpo=None, cpu=False, limit=256):
         (out / "environment.json").write_text(json.dumps(meta, indent=2))
         run(TransformersWorker(model, tokenizer), rows, examples, RAW,
             out / f"{label}.jsonl", None, limit=limit, variant=label)
+    count = check_predictions(out, rows, limit)
+    print(f"Verified {count} paired base/few/SFT predictions", flush=True)
 
 
 if __name__ == "__main__":

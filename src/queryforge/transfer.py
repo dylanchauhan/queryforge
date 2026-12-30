@@ -12,6 +12,8 @@ from .validate import CLEAN, RAW, read
 def runtime(job, price, budget, spent):
     if not (0 < price <= 20 and 0 <= spent < 20 and 0 < budget <= 20 - spent):
         raise ValueError("Require positive rate and budget within the remaining $20")
+    if job == "combined" and budget > 5:
+        raise ValueError("Combined SFT has a $5 job limit")
     seconds = min(1800 if job in ("timing", "pilot") else 14400,
                   math.floor(3600 * budget / price) - 180)
     if seconds < 180:
@@ -44,6 +46,7 @@ def inputs(job, directory):
     else:
         files.append(checked("sft.jsonl"))
         if job == "combined":
+            files.extend([Path("configs/clean.json"), Path("configs/splits.json")])
             val = checked("validation.jsonl")
             files.append(val)
             files += [RAW / e.databases[0] for e in read(val)]

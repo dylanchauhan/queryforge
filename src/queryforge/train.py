@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from .prompt import prompt
+from .preflight import VARIANTS
 from .validate import CLEAN, read
 
 
@@ -61,12 +62,14 @@ def train(cfg, job, output, hourly, deadline=None, cpu=False):
         worker = TransformersWorker(model, tokenizer)
         val = sorted(read(CLEAN / "validation.jsonl"), key=lambda e: len(e.schema))
         durations = []
+        # Exclude the cold CUDA initialization from the per-question forecast.
+        worker.request(prompt(val[0], lambda s: worker.request(s)[0])[0], 1)
         for e in (val[0], val[-1]):
             text, _ = prompt(e, lambda s: worker.request(s)[0])
             start = time.perf_counter()
             _, tokens, _ = worker.request(text, cfg["completion"])
             durations.append((time.perf_counter()-start)*max(1, 64/max(1, tokens)))
-        eval_seconds = max(durations)*len(val)*3
+        eval_seconds = max(durations)*len(val)*len(VARIANTS)
     model.config.use_cache = False
     lora = LoraConfig(task_type="CAUSAL_LM", r=cfg["rank"], lora_alpha=cfg["alpha"],
                       target_modules=cfg["targets"], lora_dropout=cfg["dropout"])
@@ -102,6 +105,8 @@ def train(cfg, job, output, hourly, deadline=None, cpu=False):
             if state.global_step == 10:
                 left = deadline-time.time() if deadline else 0
                 gate.update(projection(times.copy(), len(rows), cfg, hourly, left, eval_seconds))
+                if job == "combined":
+                    gate.update(validation_rows=len(val), predictions=len(val)*len(VARIANTS))
                 gate.update(peak(), eval_estimate_s=eval_seconds, revision=model.config._commit_hash)
                 (output / "timing.json").write_text(json.dumps(gate, indent=2))
                 print(json.dumps(gate), flush=True)

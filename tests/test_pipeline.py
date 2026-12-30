@@ -162,7 +162,7 @@ def test_upload_only_selected_databases(tmp_path, monkeypatch):
     from queryforge.data import save
     from queryforge.validate import CLEAN, RAW
     from queryforge.grpo import SYNTH
-    for path in ("cloud/requirements.txt", "configs/sft.json", "configs/grpo.json"):
+    for path in ("cloud/requirements.txt", "configs/sft.json", "configs/grpo.json", "configs/splits.json"):
         (tmp_path / path).parent.mkdir(exist_ok=True)
         shutil.copy(path, tmp_path / path)
     monkeypatch.chdir(tmp_path)
@@ -220,3 +220,48 @@ def test_paired_database_resampling():
     assert intervals["second_minus_first"] == [0, 0]
     with pytest.raises(ValueError, match="Mismatched"):
         clustered_intervals(report, {"by_database": {"a": {"wrong": 1}, "b": {}}})
+
+
+def test_first_job_limit():
+    from queryforge.transfer import runtime
+    with pytest.raises(ValueError, match="job limit"):
+        runtime("combined", .89, 5.01, 0)
+    assert runtime("combined", .89, 5, 0) == 14400
+
+
+def test_balanced_gpu_contract(tmp_path, monkeypatch):
+    from queryforge.data import save
+    from queryforge.preflight import check_inputs, check_predictions, VARIANTS
+    from queryforge.prompt import DEMO_IDS
+    from queryforge.validate import CLEAN, RAW
+    cfg = json.loads(Path("configs/splits.json").read_text())
+    monkeypatch.chdir(tmp_path)
+    Path("configs").mkdir()
+    Path("configs/splits.json").write_text(json.dumps(cfg))
+    RAW.mkdir(parents=True)
+    rows = []
+    for i in range(15):
+        name = f"v{i}"
+        (RAW/name).touch()
+        rows.extend(replace(E, id=f"{name}-{j}", question=f"{name}-{j}", db_id=name,
+                            databases=(name,)) for j in range(20))
+    ids = list(DEMO_IDS) + [str(i) for i in range(1998)]
+    save(CLEAN, {"sft": [replace(E, id=i) for i in ids], "validation": rows})
+    Path("configs/clean.json").write_bytes((CLEAN/"manifest.json").read_bytes())
+    assert check_inputs()["predictions"] == 900
+    for name in VARIANTS:
+        with Path(f"{name}.jsonl").open("w") as out:
+            for e in rows:
+                print(json.dumps(dict(id=e.id, db_id=e.db_id, tokens_out=256, variant=name,
+                                      demo_ids=DEMO_IDS if name=="few" else [], prompt=e.question)),
+                      file=out)
+    assert check_predictions(tmp_path, rows, 256) == 900
+    Path("sft.jsonl").write_text("")
+    with pytest.raises(ValueError, match="Unpaired"):
+        check_predictions(tmp_path, rows, 256)
+    (RAW/"v4").unlink()
+    with pytest.raises(ValueError, match="Missing validation"):
+        check_inputs()
+    (CLEAN/"validation.jsonl").write_text("")
+    with pytest.raises(ValueError, match="Unexpected validation"):
+        check_inputs()

@@ -61,6 +61,7 @@ def test_tiny_pipeline(tmp_path, monkeypatch):
     out = Path("output")
     assert train.train(cfg, "combined", out, 1, time.time()+3000, cpu=True)
     assert json.loads((out/"stats.json").read_text())["steps"] == 12
+    assert json.loads((out/"timing.json").read_text())["predictions"] == 3
     adapter = out/"adapter"
     model, tok = backend.load(cfg, cpu=True)
     assert "token_type_ids" not in tok("SELECT 1")
