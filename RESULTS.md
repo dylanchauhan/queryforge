@@ -1,5 +1,117 @@
 # Spider validation • Qwen2.5-Coder-0.5B-Instruct
 
+## Balanced validation • 300 questions
+
+The [seeded split](README.md#reproducible-selection) reserves 15 Spider training
+databases with 20 questions each. SFT uses 2,000 examples across 69 other
+databases and GRPO has 1,500 across 56 more. Database and normalized question
+intersections are empty. The frozen 200 Spider and 100 synthetic examples
+were excluded from evaluation.
+
+**The previous 113-question scores are not directly comparable.** All four
+previous databases were replaced. The model weights stayed fixed. In particular,
+the old sample had 53/113 joins versus 102/300 here.
+
+Both runs used the same Mac CPU, llama.cpp F16 GGUF, linked ChatML prompt,
+greedy decoding, 1,024 input tokens maximum and a 256-token output cap.
+Two-shot kept SFT demonstrations 4043 and 4399. Scores count correct result
+sets. Valid includes correct and executable-but-wrong SQL. All rates use
+the full row denominator.
+
+| Prompt | Correct | Execution | Valid SQL | Wrong but valid | Invalid | Timeouts | Question 95% CI | Database 95% CI |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Zero-shot | 145/300 | 48.3% | 191/300 (63.7%) | 46 | 109 | 0 | 42.7–54.3% | 41.0–55.7% |
+| Two-shot | 145/300 | 48.3% | 190/300 (63.3%) | 45 | 110 | 0 | 43.0–54.3% | 41.3–54.3% |
+
+Two-shot gained 22 correct answers and lost 22 relative to zero-shot.
+The paired difference was 0.0 percentage points
+(95% database interval -5.0 to +4.7). These demonstrations showed no clear
+advantage. Zero-shot used less time on average (0.64 vs 0.88 seconds per
+question). Neither mode needed schema trimming on this split.
+The question bootstrap draws 2,000 resamples. The database bootstrap draws
+10,000 resamples of 15 whole databases, retaining both prompts together.
+Both use seed 42 and percentile endpoints. With only 15 selected schemas
+these intervals describe sensitivity to sample composition.
+
+### Invalid SQL
+
+| First failure | Zero-shot | Two-shot |
+|---|---:|---:|
+| Unknown column or alias | 102 | 104 |
+| Aggregate misuse | 3 | 3 |
+| Ambiguous column | 1 | 0 |
+| Reached 256 tokens | 1 | 0 |
+| Unknown table | 1 | 2 |
+| Syntax or execution | 1 | 1 |
+
+Unknown columns or aliases account for 93.6% of invalid zero-shot
+and 94.5% of invalid two-shot predictions.
+The length cap takes precedence over SQLite errors. A missing join, invented
+field or bad qualification can produce the same first error. Inspect schema
+linking before changing hyperparameters. Validity alone misses the 46
+executable zero-shot answers that returned incorrect results.
+
+### Difficulty
+
+Labels follow [Spider's evaluator](https://github.com/taoyds/spider/blob/master/evaluation.py)
+on the gold annotations. All 7,000 training labels matched the reference
+implementation. Scoring still uses QueryForge's SQLite grading contract.
+
+| Difficulty | n | Zero correct | Zero valid | Two correct | Two valid |
+|---|---:|---:|---:|---:|---:|
+| easy | 71 | 55 (77.5%) | 62 (87.3%) | 56 (78.9%) | 64 (90.1%) |
+| medium | 127 | 53 (41.7%) | 76 (59.8%) | 52 (40.9%) | 74 (58.3%) |
+| hard | 62 | 27 (43.5%) | 36 (58.1%) | 27 (43.5%) | 36 (58.1%) |
+| extra | 40 | 10 (25.0%) | 17 (42.5%) | 10 (25.0%) | 16 (40.0%) |
+
+### Database
+
+| Database | n | Zero correct | Zero valid | Two correct | Two valid |
+|---|---:|---:|---:|---:|---:|
+| aircraft | 20 | 8 (40.0%) | 10 (50.0%) | 9 (45.0%) | 13 (65.0%) |
+| assets_maintenance | 20 | 4 (20.0%) | 7 (35.0%) | 3 (15.0%) | 7 (35.0%) |
+| candidate_poll | 20 | 10 (50.0%) | 11 (55.0%) | 10 (50.0%) | 13 (65.0%) |
+| cinema | 20 | 11 (55.0%) | 16 (80.0%) | 10 (50.0%) | 13 (65.0%) |
+| customer_complaints | 20 | 8 (40.0%) | 14 (70.0%) | 10 (50.0%) | 16 (80.0%) |
+| entertainment_awards | 20 | 14 (70.0%) | 16 (80.0%) | 11 (55.0%) | 12 (60.0%) |
+| entrepreneur | 20 | 9 (45.0%) | 14 (70.0%) | 10 (50.0%) | 12 (60.0%) |
+| product_catalog | 20 | 6 (30.0%) | 11 (55.0%) | 5 (25.0%) | 10 (50.0%) |
+| protein_institute | 20 | 10 (50.0%) | 15 (75.0%) | 13 (65.0%) | 14 (70.0%) |
+| race_track | 20 | 15 (75.0%) | 16 (80.0%) | 11 (55.0%) | 14 (70.0%) |
+| school_player | 20 | 11 (55.0%) | 13 (65.0%) | 11 (55.0%) | 14 (70.0%) |
+| scientist_1 | 20 | 7 (35.0%) | 9 (45.0%) | 10 (50.0%) | 12 (60.0%) |
+| theme_gallery | 20 | 13 (65.0%) | 13 (65.0%) | 12 (60.0%) | 12 (60.0%) |
+| train_station | 20 | 8 (40.0%) | 13 (65.0%) | 8 (40.0%) | 13 (65.0%) |
+| wrestler | 20 | 11 (55.0%) | 13 (65.0%) | 12 (60.0%) | 15 (75.0%) |
+
+Each database has equal weight. One answer moves a database score five
+percentage points. Zero-shot ranges from 20% on assets_maintenance to
+75% on race_track. Schema and question mix vary together.
+
+### Overlapping reference tags
+
+| Tag | n | Zero correct | Two correct |
+|---|---:|---:|---:|
+| aggregate | 135 | 65 (48.1%) | 68 (50.4%) |
+| group | 79 | 27 (34.2%) | 29 (36.7%) |
+| join | 102 | 22 (21.6%) | 20 (19.6%) |
+| nested | 28 | 14 (50.0%) | 17 (60.7%) |
+| ordered | 91 | 46 (50.5%) | 41 (45.1%) |
+| set | 14 | 5 (35.7%) | 6 (42.9%) |
+| simple | 48 | 28 (58.3%) | 28 (58.3%) |
+
+There are 72 single-join and 30 multi-join references. Six questions
+contain both joins and nesting. The 22/102 zero-shot join score makes this
+a useful subgroup to inspect after SFT. Keep the Mac numbers separate from
+future paired BF16 Transformers runs. No GPU training has run.
+
+Reproduce after validation with `make baseline OUT=runs/expanded` using a
+fresh output path, then run
+`.venv/bin/python -m queryforge.audit --paired runs/expanded/validation-{zero,few}.jsonl`.
+The same model hash is listed below.
+
+## Historical four-database sample
+
 All four runs used the same 113 questions, Apple Silicon CPU, llama.cpp
 F16, greedy decoding, at most 1,024 prompt tokens and 256 generated tokens.
 These development measurements are separate from the planned Transformers BF16
@@ -12,7 +124,7 @@ GPU comparison. No frozen tests were used to tune the model or prompt.
 | Linked zero-shot | 42 | 37.2% (29.2–45.1) | 62.8% | 0 | 1.10s | 0.95s | 2.10s |
 | Linked two-shot | 33 | 29.2% (21.2–37.2) | 53.1% | 0 | 1.38s | 1.37s | 2.71s |
 
-## Why execution failed
+### Why execution failed
 
 | First failure category | Original zero | Original two | Linked zero | Linked two |
 |---|---:|---:|---:|---:|
@@ -31,7 +143,7 @@ queries had full schemas. The model tried filtering home_game by city without
 joining park. Valid queries can still be wrong, as when it counted policies
 instead of services.
 
-Reproduce locally with `python -m queryforge.audit runs/base/*.jsonl runs/linked/*.jsonl`.
+Historical predictions require the archived 113-row split for auditing.
 The shared ChatML roles were correctly paired. SFT demonstrations 4043 and 4399
 used 164 additional prompt tokens on untrimmed inputs. The old budget rule
 discarded every FK link in all 40 baseball examples in both modes. The new rule
@@ -40,7 +152,7 @@ selected tables. All 40 now have links, averaging 15.7 zero-shot and 12.3 two-sh
 The fix gained three and lost two correct zero-shot answers. The net change
 of +0.9 percentage points has a paired 95% interval of -2.7 to +4.4.
 
-## Reference tags after the fix
+### Reference tags after the fix
 
 | Tag | n | Zero-shot accuracy (95% CI) | Two-shot accuracy (95% CI) |
 |---|---:|---:|---:|
@@ -55,9 +167,7 @@ of +0.9 percentage points has a paired 95% interval of -2.7 to +4.4.
 Tags overlap. Percentile intervals resample questions 2,000 times with seed 42.
 Five nested misses always resample to zero. This gives no reliable population
 bound. Question-level intervals ignore clustering. Baseball and documents
-contribute 79 of 113 rows. Before substantial tuning, consider reserving
-12–16 entire training databases balanced by schema size and query mix, then
-rebuilding training rows and rerunning the baseline. This is a proposal only.
+contribute 79 of 113 rows.
 Latency includes final prompt tokenization and generation, excluding model
 startup, prompt construction and grading. Other Mac work may affect timings.
 
