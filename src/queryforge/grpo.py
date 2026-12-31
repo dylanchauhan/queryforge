@@ -39,17 +39,21 @@ def mixed(results):
 
 def select(model, tokenizer, pool, cfg, rl, output):
     import torch
+    from transformers import GenerationConfig
     model.eval()
+    if rl["generations"] != 4:
+        raise ValueError("Expected groups of four")
+    sampling = GenerationConfig(
+        do_sample=True, temperature=rl["temperature"], num_return_sequences=4,
+        top_p=1., top_k=0, repetition_penalty=1., max_new_tokens=cfg["completion"],
+        eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id)
     chosen = []
     with (output / "screen.jsonl").open("x") as log, torch.inference_mode():
         for e in pool:
             text, _ = prompt(e, lambda s: len(tokenizer.encode(s, add_special_tokens=False)),
                              limit=cfg["prompt"])
             x = tokenizer(text, add_special_tokens=False, return_token_type_ids=False, return_tensors="pt").to(model.device)
-            generated = model.generate(**x, do_sample=True, temperature=rl["temperature"],
-                                       num_return_sequences=4, top_p=1., top_k=0,
-                                       max_new_tokens=cfg["completion"],
-                                       pad_token_id=tokenizer.pad_token_id)
+            generated = model.generate(**x, generation_config=sampling)
             raw = tokenizer.batch_decode(generated[:, x.input_ids.size(1):], skip_special_tokens=True)
             results = scores(e, raw)
             print(json.dumps(dict(id=e.id, raw=raw, rewards=[g.reward for g in results])),
@@ -71,7 +75,7 @@ def optimize(model, tokenizer, pool, selected, cfg, rl, output, steps, cpu=False
     args = GRPOConfig(
         output_dir=str(output), logging_dir=str(output / "events"), seed=rl["seed"],
         report_to=["tensorboard"], logging_steps=1, remove_unused_columns=False,
-        max_steps=steps, num_generations=4, per_device_train_batch_size=4,
+        top_k=0, max_steps=steps, num_generations=4, per_device_train_batch_size=4,
         gradient_accumulation_steps=1, max_prompt_length=cfg["prompt"],
         max_completion_length=cfg["completion"], temperature=rl["temperature"],
         learning_rate=rl["learning_rate"], beta=rl["beta"], epsilon=rl["epsilon"],
@@ -106,6 +110,9 @@ def optimize(model, tokenizer, pool, selected, cfg, rl, output, steps, cpu=False
 
 
 def main():
+    import time
+    import torch
+    from .pilot import summary, signature
     from transformers import set_seed
     p = argparse.ArgumentParser()
     p.add_argument("job", choices=["pilot", "grpo"])
@@ -121,9 +128,23 @@ def main():
     model, tokenizer = load(cfg)
     model = attach(model, args.sft)
     args.output.mkdir(exist_ok=True, parents=True)
+    start = time.monotonic()
     selected = select(model, tokenizer, pool, cfg, rl, args.output)
     (args.output / "selection.json").write_text(json.dumps(selected, indent=2))
-    optimize(model, tokenizer, pool, selected, cfg, rl, args.output, rl[phase + "_steps"])
+    screened = time.monotonic()
+    print(f"Selected {len(selected)} of {len(pool)} training prompts", flush=True)
+    steps = rl[phase + "_steps"]
+    trainer = optimize(model, tokenizer, pool, selected, cfg, rl, args.output, steps)
+    samples = [json.loads(line) for line in (args.output / "samples.jsonl").read_text().splitlines()]
+    info = summary(samples, steps, {r["example_id"] for r in selected})
+    if trainer.state.global_step != steps:
+        raise RuntimeError("Incomplete GRPO training")
+    info.update(screen_seconds=screened-start, train_seconds=time.monotonic()-screened,
+                selected=len(selected), candidates=len(pool), revision=cfg["revision"],
+                sft_sha256=signature(args.sft / "adapter_model.safetensors"),
+                peak_allocated_gib=torch.cuda.max_memory_allocated()/2**30, config=rl)
+    (args.output / "grpo-stats.json").write_text(json.dumps(info, indent=2))
+    print(json.dumps(info), flush=True)
 
 
 if __name__ == "__main__":

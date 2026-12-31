@@ -93,8 +93,9 @@ def compare(cfg, out, sft, grpo=None, cpu=False, limit=256):
         (out / "environment.json").write_text(json.dumps(meta, indent=2))
         run(TransformersWorker(model, tokenizer), rows, examples, RAW,
             out / f"{label}.jsonl", None, limit=limit, variant=label)
-    count = check_predictions(out, rows, limit)
-    print(f"Verified {count} paired base/few/SFT predictions", flush=True)
+    count = check_predictions(out, rows, limit, include_grpo=grpo is not None)
+    labels = "base/few/SFT" if grpo is None else "base/few/SFT/GRPO"
+    print(f"Verified {count} paired {labels} predictions", flush=True)
 
 
 if __name__ == "__main__":

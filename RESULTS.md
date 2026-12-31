@@ -103,7 +103,7 @@ percentage points. Zero-shot ranges from 20% on assets_maintenance to
 There are 72 single-join and 30 multi-join references. Six questions
 contain both joins and nesting. The 22/102 zero-shot join score makes this
 a useful subgroup to inspect after SFT. Keep the Mac numbers separate from
-future paired BF16 Transformers runs. No GPU training has run.
+the paired BF16 Transformers results below.
 
 Reproduce after validation with `make baseline OUT=runs/expanded` using a
 fresh output path, then run
@@ -173,3 +173,28 @@ startup, prompt construction and grading. Other Mac work may affect timings.
 
 Model SHA-256 `f44732b10856f1137245774806a1ba1d762cd4ae6bd559aabe9e6503cad0b466`.
 See [setup and attribution](README.md).
+
+## First paired RTX 4090 validation run
+
+Run `qf-combined-20261231T214258Z` used Transformers 4.55.4, BF16, greedy
+decoding and a 256-token limit. Each model saw the same 300 validation IDs.
+The attention-only rank-16 adapter trained for one epoch on 2,000 Spider
+examples in 250 updates (227.62 training seconds, 4.93 GiB peak allocated).
+
+| Variant | Execution | Valid SQL | Joins (102) |
+|---|---:|---:|---:|
+| Base | 143/300 (47.7%) | 63.3% | 23 (22.5%) |
+| Two-shot | 145/300 (48.3%) | 63.7% | 19 (18.6%) |
+| SFT | 186/300 (62.0%) | 77.0% | 33 (32.4%) |
+
+SFT fixed 64 base failures and lost 21 correct answers. Its question-bootstrap
+95% interval was 56.3% to 67.7%. Questions share 15 schemas, so this interval
+does not capture all uncertainty about generalization to new databases.
+
+Replaying the 114 failures with scripts/analyze-sft.py found 67 missing-column
+and two missing-table errors. Among 45 executable mismatches, one had the wrong
+column count, 28 had different row counts, four matched unordered results after
+a column permutation, and 12 had other value differences. These categories
+describe outputs, not unique reasoning errors. Column order remains scored.
+52 of 69 invalid predictions were on join questions. GRPO and frozen tests
+remain unevaluated.

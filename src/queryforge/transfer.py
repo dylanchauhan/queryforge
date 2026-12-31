@@ -67,6 +67,15 @@ def main():
     seconds = runtime(a.job, a.rate, a.budget, a.spent)
     files = inputs(a.job, a.directory)
     (a.directory / "upload.txt").write_text("".join(str(f)+"\n" for f in files))
+    if a.job in ("pilot", "grpo"):
+        import contextlib
+        import os
+        import sys
+        from .pilot import check_run
+        with contextlib.redirect_stdout(sys.stderr):
+            info = check_run(Path(os.environ["SFT_RUN"]), read(a.directory / "pool.jsonl"))
+        print(json.dumps(info), file=sys.stderr)
+        (a.directory / "preflight.json").write_text(json.dumps(info, indent=2))
     print(seconds)
 
 

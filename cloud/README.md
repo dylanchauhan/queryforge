@@ -131,3 +131,37 @@ predictions. After a successful pass, expect validation/base.jsonl,
 validation/few.jsonl and validation/sft.jsonl plus matching .metrics.json
 files. Verify 300 lines in each JSONL and exit-code 0. Do not use the training
 completion flag as a substitute for console stop confirmation.
+
+## Offline GRPO checks
+
+Start with a completed combined run. Set SFT_RUN to its local folder.
+Run these from the project root before paying for compute.
+
+```sh
+export SFT_RUN=runs/qf-combined-20261231T214258Z
+.venv/bin/python scripts/analyze-sft.py "$SFT_RUN"
+bash scripts/check-pilot.sh
+```
+
+The audit writes sft-failures.jsonl beside the run. The rehearsal checks
+the SFT weight digest, model revision, split separation and database rewards,
+then stages the actual pilot files locally. The launcher repeats the input
+checks before SSH. Only the pilot candidate pool and its databases go to the
+GPU alongside code, configs and SFT initialization. Neither training job
+uploads evaluation databases. Use the separate comparison command above.
+
+After explicit approval and checking the new SSH address and stop timer, run
+`POD=qf-pod HOURLY="$HOURLY" SPENT="$SPENT" BUDGET=1 make pilot`
+with the live price and cumulative spending. The 30-minute pilot limit includes
+setup. Look for 32 screened prompts, four completions each. Only prompts with
+one to three correct answers qualify. No qualifying prompts means early exit.
+Training samples four fresh completions per step and may repeat prompts.
+
+Confirm the Pod stopped. Run
+`.venv/bin/python scripts/review-pilot.py runs/qf-pilot-REPLACE_WITH_TIMESTAMP`
+to rescore the screening and training samples locally, check selection and count
+groups with unequal rewards. Review samples.jsonl and TensorBoard for reward,
+validity, KL and completion length. Equal rewards yield zero group advantage.
+A group of only failures can still favor runnable SQL, so check actual correct
+counts. Never infer validation accuracy from training reward. Full training
+requires a separate decision after reviewing pilot quality, speed and cost.

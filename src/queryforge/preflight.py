@@ -37,10 +37,11 @@ def check_inputs():
                 predictions=len(VARIANTS)*len(val), validation_sha256=lock["validation.jsonl"])
 
 
-def check_predictions(directory, rows, limit):
+def check_predictions(directory, rows, limit, include_grpo=False):
     """Check the serialized files too, including prompt pairing and demo identity."""
     expected = [(e.id, e.db_id) for e in rows]
-    for name in VARIANTS:
+    variants = VARIANTS + (("grpo",) if include_grpo else ())
+    for name in variants:
         with (directory / f"{name}.jsonl").open() as stream:
             data = [json.loads(line) for line in stream]
         if [(r["id"], r["db_id"]) for r in data] != expected:
@@ -51,9 +52,9 @@ def check_predictions(directory, rows, limit):
             raise ValueError(f"Wrong variant or generation limit in {name}")
         if name == "base":
             prompts = [r["prompt"] for r in data]
-        if name == "sft" and [r["prompt"] for r in data] != prompts:
-            raise ValueError("SFT prompts differ from base")
-    return len(expected) * len(VARIANTS)
+        if name in ("sft", "grpo") and [r["prompt"] for r in data] != prompts:
+            raise ValueError(f"{name.upper()} prompts differ from base")
+    return len(expected) * len(variants)
 
 
 if __name__ == "__main__":
