@@ -116,12 +116,12 @@ def test_stop_on_exit(tmp_path, rc):
     # Mock the training command and network, including provider credentials.
     (tmp_path / "output").mkdir()
     (tmp_path / "received").touch()
-    for name, cmd in {"timeout": f"exit {rc}", "curl": 'echo "$@" > called'}.items():
+    for name, cmd in {"timeout": 'test "$HF_HUB_ENABLE_HF_TRANSFER" = 0 || exit 91; ' + f"exit {rc}", "curl": 'echo "$@" > called'}.items():
         path = tmp_path / name
         path.write_text("#!/bin/sh\n" + cmd + "\n")
         path.chmod(0o755)
     env = dict(os.environ, PATH=f"{tmp_path}:/usr/bin:/bin", RUNPOD_API_KEY="fake",
-               RUNPOD_POD_ID="fixture")
+               RUNPOD_POD_ID="fixture", HF_HUB_ENABLE_HF_TRANSFER="1")
     proc = subprocess.run(["bash", str(Path("cloud/remote.sh").resolve()), "timing", "1", "20"],
                           cwd=tmp_path, env=env)
     assert proc.returncode == rc
