@@ -125,7 +125,7 @@ limit. Time spent setting up the Pod manually and ongoing disk charges are
 outside the remote timer. Set a separate provider stop timer where available.
 
 Inspect the synced run from another Mac terminal with
-`tail -f runs/qf-combined-YYYYMMDDTHHMMSSZ/job.log` using the actual folder
+`tail -F runs/qf-combined-YYYYMMDDTHHMMSSZ/job.log` using the actual folder
 printed at launch. Check timing.json for proceed, validation_rows and
 predictions. After a successful pass, expect validation/base.jsonl,
 validation/few.jsonl and validation/sft.jsonl plus matching .metrics.json
