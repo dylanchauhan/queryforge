@@ -19,9 +19,24 @@ fi
 export RSYNC_RSH='ssh -o BatchMode=yes -o ConnectTimeout=10'
 pod() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$POD" "$@"; }
 echo "Check the console if preflight or launch fails. Local run: $dest"
-pod "set -e; test -n \"\$RUNPOD_POD_ID\"; test -n \"\$RUNPOD_API_KEY\"; for t in rsync curl timeout python3; do command -v \$t; done; mkdir $remote; mkdir $remote/output $remote/init $remote/init/adapter"
+# Non-interactive SSH may return from .bashrc before Runpod loads its exports.
+# Load the template's file only in the two SSH sessions that need shutdown credentials.
+with_pod_env() {
+    local init='if [ -z "${RUNPOD_POD_ID:-}" ] || [ -z "${RUNPOD_API_KEY:-}" ]; then
+        if [ -r /etc/rp_environment ]; then
+            . /etc/rp_environment >/dev/null 2>&1 || exit 1
+        fi
+    fi
+    if [ -z "${RUNPOD_POD_ID:-}" ] || [ -z "${RUNPOD_API_KEY:-}" ]; then
+        echo "Missing Pod shutdown credentials. Check the Runpod stop timer." >&2
+        exit 1
+    fi
+    export RUNPOD_POD_ID RUNPOD_API_KEY'
+    pod "$init; $1"
+}
+with_pod_env "set -e; test -n \"\$RUNPOD_POD_ID\"; test -n \"\$RUNPOD_API_KEY\"; for t in rsync curl timeout python3; do command -v \$t; done; mkdir $remote; mkdir $remote/output $remote/init $remote/init/adapter"
 rsync -az cloud/remote.sh "$POD:$remote/"
-pod "cd $remote && { nohup bash remote.sh '$job' '$HOURLY' '$limit' >output/job.log 2>&1 </dev/null & }"
+with_pod_env "cd $remote && { nohup bash remote.sh '$job' '$HOURLY' '$limit' >output/job.log 2>&1 </dev/null & }"
 echo "Remote timeout ${limit}s. Verify Stopped after the transfer."
 rsync -az --files-from="$dest/upload.txt" ./ "$POD:$remote/"
 if [[ $job == pilot || $job == grpo ]]; then
