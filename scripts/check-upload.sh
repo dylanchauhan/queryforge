@@ -5,7 +5,10 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 python="$PWD/.venv/bin/python"
 "$python" -m queryforge.transfer combined "$stage" 1 5 0 >/dev/null
-rsync -az --files-from="$stage/upload.txt" ./ "$stage/payload/"
+mkdir "$stage/payload"
+rsync -rz cloud/remote.sh "$stage/payload/"
+cmp cloud/remote.sh "$stage/payload/remote.sh"
+rsync -rz --files-from="$stage/upload.txt" ./ "$stage/payload/"
 cd "$stage/payload"
 PYTHONPATH=src "$python" -S -m queryforge.preflight
 PYTHONPATH=src "$python" - <<'PY'
