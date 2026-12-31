@@ -35,14 +35,15 @@ with_pod_env() {
     pod "$init; $1"
 }
 with_pod_env "set -e; test -n \"\$RUNPOD_POD_ID\"; test -n \"\$RUNPOD_API_KEY\"; for t in rsync curl timeout python3; do command -v \$t; done; mkdir $remote; mkdir $remote/output $remote/init $remote/init/adapter"
-rsync -az cloud/remote.sh "$POD:$remote/"
+# Network volumes can reject archive mode ownership changes. Upload content only.
+rsync -rz cloud/remote.sh "$POD:$remote/"
 with_pod_env "cd $remote && { nohup bash remote.sh '$job' '$HOURLY' '$limit' >output/job.log 2>&1 </dev/null & }"
 echo "Remote timeout ${limit}s. Verify Stopped after the transfer."
-rsync -az --files-from="$dest/upload.txt" ./ "$POD:$remote/"
+rsync -rz --files-from="$dest/upload.txt" ./ "$POD:$remote/"
 if [[ $job == pilot || $job == grpo ]]; then
-    rsync -az "$dest/pool.jsonl" "$POD:$remote/"
-    rsync -az "$SFT_RUN/stats.json" "$POD:$remote/init/"
-    rsync -az "$SFT_RUN/adapter/"{adapter_config.json,adapter_model.safetensors} "$POD:$remote/init/adapter/"
+    rsync -rz "$dest/pool.jsonl" "$POD:$remote/"
+    rsync -rz "$SFT_RUN/stats.json" "$POD:$remote/init/"
+    rsync -rz "$SFT_RUN/adapter/"{adapter_config.json,adapter_model.safetensors} "$POD:$remote/init/adapter/"
 fi
 pod "touch $remote/uploaded"
 pull() {
