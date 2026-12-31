@@ -32,6 +32,8 @@ rate=$2
 limit=$3
 export QF_DEADLINE=$(( $(date +%s) + limit ))
 export HF_HOME=/workspace/qf-cache PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES=0
+# Runpod may enable an optional downloader outside our isolated venv.
+export HF_HUB_ENABLE_HF_TRANSFER=0
 export PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1
 timeout -k 15s "${limit}s" bash -eu -c '
   # Install the stop trap before the data transfer. A lost SSH session cannot
