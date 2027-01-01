@@ -251,3 +251,195 @@ replacement, seed 42). Ten databases had unchanged totals, three gained
 one and two lost one. This single run gives no convincing evidence of
 improvement over SFT. Keep SFT as the reference and inspect the nine
 changed correctness outcomes before spending more. Frozen tests remain sealed.
+
+#### Nine changes in correctness
+
+IDs omit the spider-train prefix. SQL below comes from the paired prediction files.
+
+| ID | Change | Why the result changed |
+|---|---|---|
+| 1681 | Loss | The artist's joining year replaced the exhibition year. These record different events. |
+| 1673 | Gain | SFT asked exhibition for a missing name and ranked attendance. GRPO joins artist and filters above-average ticket prices. |
+| 1877 | Gain | An inner join drops wrestlers without elimination records. GRPO excludes listed IDs instead of looking for the string None. |
+| 6620 | Loss | The extra inner NOT excludes trains serving non-London stations instead of those serving London. |
+| 1923 | Loss | GRPO counts building rows and tests years as tallest. It dropped the institution join and founding date. |
+| 4610 | Gain | The category describes the artwork. GRPO joins artwork and checks its type instead of the nomination result. |
+| 6485 | Loss | GRPO searches the scientist ID for Smith. It dropped the join that supplies the scientist's name. |
+| 6474 | Gain | The assignment table calls its scientist key scientist. SFT referenced ssn, which belongs to the scientist table. |
+| 1952 | Gain | SFT picked one overall maximum. GRPO groups by film and takes each film's highest price. |
+
+<details>
+<summary>1681 · Loss · Show all artist names who didn't have an exhibition in 2004.</summary>
+
+~~~sql
+-- SFT
+SELECT Name FROM artist EXCEPT SELECT T1.Name FROM artist AS T1 JOIN exhibition AS T2 ON T1.Artist_ID  =  T2.Artist_ID WHERE T2.Year  =  2004
+
+-- SFT + GRPO
+SELECT name FROM artist EXCEPT SELECT name FROM artist WHERE year_join  =  2004
+~~~
+
+The artist's joining year replaced the exhibition year. These record different events.
+</details>
+
+<details>
+<summary>1673 · Gain · What is the theme and artist name for the exhibition with a ticket price higher than the average?</summary>
+
+~~~sql
+-- SFT
+SELECT T1.theme ,  T1.name FROM exhibition AS T1 JOIN exhibition_record AS T2 ON T1.exhibition_id  =  T2.exhibition_id GROUP BY T1.theme ORDER BY avg(T2.attendance) DESC LIMIT 1
+
+-- SFT + GRPO
+SELECT T1.theme ,  T2.name FROM exhibition AS T1 JOIN artist AS T2 ON T1.artist_id  =  T2.artist_id WHERE T1.ticket_price  >  (SELECT avg(ticket_price) FROM exhibition)
+~~~
+
+SFT asked exhibition for a missing name and ranked attendance. GRPO joins artist and filters above-average ticket prices.
+</details>
+
+<details>
+<summary>1877 · Gain · What are the names of wrestlers who have never been eliminated?</summary>
+
+~~~sql
+-- SFT
+SELECT T1.name FROM wrestler AS T1 JOIN elimination AS T2 ON T1.wrestler_id  =  T2.wrestler_id WHERE T2.eliminated_by  =  "None"
+
+-- SFT + GRPO
+SELECT Name FROM wrestler WHERE Wrestler_ID NOT IN (SELECT Wrestler_ID FROM Elimination)
+~~~
+
+An inner join drops wrestlers without elimination records. GRPO excludes listed IDs instead of looking for the string None.
+</details>
+
+<details>
+<summary>6620 · Loss · Find the names of the trains that do not pass any station located in London.</summary>
+
+~~~sql
+-- SFT
+SELECT Name FROM train WHERE Train_ID NOT IN (SELECT Train_ID FROM train_station WHERE Station_ID IN (SELECT Station_ID FROM station WHERE Location  =  "London"))
+
+-- SFT + GRPO
+SELECT Name FROM train WHERE Train_ID NOT IN (SELECT Train_ID FROM train_station WHERE Station_ID NOT IN (SELECT Station_ID FROM station WHERE Location  =  "London"))
+~~~
+
+The extra inner NOT excludes trains serving non-London stations instead of those serving London.
+</details>
+
+<details>
+<summary>1923 · Loss · Show the names and heights of buildings with at least two institutions founded after 1880.</summary>
+
+~~~sql
+-- SFT
+SELECT T1.Name ,  T1.Height_feet FROM building AS T1 JOIN institution AS T2 ON T1.building_id  =  T2.building_id WHERE T2.Founded  >  1880 GROUP BY T1.building_id HAVING count(*)  >=  2
+
+-- SFT + GRPO
+SELECT Name ,  Height_feet FROM building WHERE Years_as_tallest  >  1880 GROUP BY Name HAVING count(*)  >=  2
+~~~
+
+GRPO counts building rows and tests years as tallest. It dropped the institution join and founding date.
+</details>
+
+<details>
+<summary>4610 · Gain · Show the names of festivals that have nominated artworks of type "Program Talent Show".</summary>
+
+~~~sql
+-- SFT
+SELECT T1.Festival_Name FROM festival_detail AS T1 JOIN nomination AS T2 ON T1.Festival_ID  =  T2.Festival_ID WHERE T2.Result  =  "Program Talent Show"
+
+-- SFT + GRPO
+SELECT T1.Festival_Name FROM festival_detail AS T1 JOIN nomination AS T2 ON T1.Festival_ID  =  T2.Festival_ID JOIN artwork AS T3 ON T2.Artwork_ID  =  T3.Artwork_ID WHERE T3.Type  =  "Program Talent Show"
+~~~
+
+The category describes the artwork. GRPO joins artwork and checks its type instead of the nomination result.
+</details>
+
+<details>
+<summary>6485 · Loss · Find the name of the project for which a scientist whose name contains ‘Smith’ is assigned to.</summary>
+
+~~~sql
+-- SFT
+SELECT T1.name FROM projects AS T1 JOIN assignedto AS T2 ON T1.code  =  T2.project JOIN scientists AS T3 ON T2.scientist  =  T3.ssn WHERE T3.name LIKE '%Smith%'
+
+-- SFT + GRPO
+SELECT T1.name FROM projects AS T1 JOIN assignedto AS T2 ON T1.code  =  T2.project WHERE T2.scientist  LIKE '%Smith%'
+~~~
+
+GRPO searches the scientist ID for Smith. It dropped the join that supplies the scientist's name.
+</details>
+
+<details>
+<summary>6474 · Gain · Count the number of different scientists assigned to any project.</summary>
+
+~~~sql
+-- SFT
+SELECT count(DISTINCT ssn) FROM assignedto
+
+-- SFT + GRPO
+SELECT count(DISTINCT scientist) FROM assignedto
+~~~
+
+The assignment table calls its scientist key scientist. SFT referenced ssn, which belongs to the scientist table.
+</details>
+
+<details>
+<summary>1952 · Gain · Give me the title and highest price for each film.</summary>
+
+~~~sql
+-- SFT
+SELECT T1.Title ,  T2.Price FROM film AS T1 JOIN schedule AS T2 ON T1.Film_ID  =  T2.Film_ID ORDER BY T2.Price DESC LIMIT 1
+
+-- SFT + GRPO
+SELECT T1.Title ,  max(T2.Price) FROM film AS T1 JOIN schedule AS T2 ON T1.Film_ID  =  T2.Film_ID GROUP BY T1.Film_ID
+~~~
+
+SFT picked one overall maximum. GRPO groups by film and takes each film's highest price.
+</details>
+
+#### Invalid SQL and reward audit
+
+Local replay reproduced all 600 paired validation statuses (300 per model).
+
+| SQLite error or subset | SFT | SFT + GRPO |
+|---|---:|---:|
+| Missing column | 67 | 64 |
+| Missing table | 2 | 2 |
+| Other invalid | 0 | 0 |
+| Total invalid | 69 | 66 |
+| Of those, gold query uses a join | 52 | 51 |
+
+All 66 invalid GRPO predictions were already invalid under SFT. Of three
+repairs, two became correct and one ran but returned the wrong result.
+Joins require resolving names across tables and aliases. Their 51 invalid
+answers in 102 questions versus 15 in 198 others point to schema grounding
+as a priority. More complex questions can also require more joins.
+
+Regrading every training sample against its original database(s) reproduced
+all 600 statuses and rewards. We scanned for SELECT stars, simple constant
+or self-equality predicates and missing FROM clauses, and checked empty
+results across all required populations. We reviewed flagged SQL against
+the question and reference. One SELECT * (1529) and one redundant
+self-comparison (synthetic-03-19) each earned only 0.1. Neither shows
+a successful full-credit shortcut. Pattern checks cannot exclude all tautologies.
+
+Of 47 runnable completions empty on all populations, 29 scored 0.1 and
+18 scored 1 across six prompts (14 Spider samples, four synthetic).
+Some legitimately matched the reference. At least four were false positives:
+
+- 5179 returned bandmate IDs instead of stage positions.
+- 3849 counted repeated author names without checking students.
+- 5225 guessed song IDs 1 and 5 in separate answers to the same title question.
+
+All four matched empty gold results. This exposes accidental reward leakage
+from the database contents. It does not establish deliberate exploitation
+or estimate all semantic errors. Synthetic examples require both populations.
+
+#### Why the small change?
+
+After whitespace normalization, 272/300 outputs were identical. Only nine
+changed correctness. Execution rewards were coarse (1 correct, 0.1 runnable
+but wrong, 0 invalid). A nearly correct join and an unrelated runnable
+query can tie. Of 150 groups, 43 had no reward contrast. The remaining
+107 offered comparisons, sometimes misleading ones. Only 135 distinct
+prompts, 150 updates at 5e-6 and rank-16 LoRA could limit adaptation.
+SFT may already cover common patterns, but 66 unresolved invalids argue
+against assuming saturation. One run cannot isolate the cause. The paired
+interval spans zero and does not capture training-seed variability.

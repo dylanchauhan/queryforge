@@ -73,3 +73,17 @@ fell from 33/102 to 32/102. See RESULTS.md for uncertainty. No code changes.
 RTX 4090 launch to exit marker 18m34s, approximately $0.28 at $0.90/h,
 excluding idle time. Console confirmed stopped. Keep SFT as reference.
 Review nine flips before deciding on further GPU work. Frozen tests untouched.
+
+### 2027-01-01 UTC | PR #1 follow-up
+
+bc5e82b passed CI 53097687899 and 53097685961. Replayed 600 validation
+predictions and 600 training completions locally to investigate the net
++1/300. All grades matched. Missing columns fell 67 to 64. At least four
+empty matches earned undeserved full credit. Documented all nine flips,
+two optional experiments and a proposed one-time frozen evaluation.
+Changed only the full GRPO budget default to $1 to match its existing cap.
+Shell syntax, four budget checks and evaluation snippet syntax passed.
+Local pytest passed 57 tests and two subtests, one skipped and one
+generated-data test deselected. See PR checks for this commit's CI.
+No new GPU time or spend. Estimated cumulative $0.82 of $20 at shutdown.
+No tests unsealed. Await owner merge and separate evaluation approval.

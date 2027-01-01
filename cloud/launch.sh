@@ -15,7 +15,9 @@ remote=/workspace/$name
 dest=runs/$name
 mkdir -p runs
 mkdir "$dest"
-limit=$(.venv/bin/python -m queryforge.transfer "$job" "$dest" "$HOURLY" "${BUDGET:-5}" "$SPENT")
+default_budget=5
+if [[ $job == grpo ]]; then default_budget=1; fi
+limit=$(.venv/bin/python -m queryforge.transfer "$job" "$dest" "$HOURLY" "${BUDGET:-$default_budget}" "$SPENT")
 export RSYNC_RSH='ssh -o BatchMode=yes -o ConnectTimeout=10'
 pod() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$POD" "$@"; }
 echo "Check the console if preflight or launch fails. Local run: $dest"
