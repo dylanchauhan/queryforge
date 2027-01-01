@@ -198,3 +198,27 @@ a column permutation, and 12 had other value differences. These categories
 describe outputs, not unique reasoning errors. Column order remains scored.
 52 of 69 invalid predictions were on join questions. GRPO and frozen tests
 remain unevaluated.
+
+### Where the improvement came from
+
+Of the base model's misses, SFT repaired 43 invalid queries and 21 runnable
+mismatches. Of the 143 base successes, 122 stayed correct. The other 21
+split into 12 invalid queries and nine runnable mismatches. The net gain
+was 43/300 (+14.3 percentage points). The audit marks these regressions
+with `lost_vs_base` in sft-failures.jsonl.
+
+Join questions account for 34% of validation but 75.4% of invalid outputs.
+Invalidity was 52/102 (51.0%) on joins versus 17/198 (8.6%) elsewhere.
+Multiple tables create more opportunities to pick a key from the wrong table,
+bind a column to the wrong alias or omit a linking table. Complexity can
+also differ across these groups. This association alone cannot isolate a cause.
+All invalid outputs reference missing identifiers, so 12 of the 21 losses
+show a schema-linking symptom. A valid identifier can still be wrong, but
+the nine executable misses could also reflect filters, aggregation or order.
+Inspect SQL before labeling those cases.
+
+Keep execution rewards unchanged. Four invalid attempts tie at zero. A runnable
+mistake (0.1) can beat invalid SQL without answering correctly. Track exact
+successes (1), mixed groups and join coverage separately. Screening can
+exclude the hardest joins. Recheck on all validation IDs after any approved
+training, keeping frozen tests sealed.

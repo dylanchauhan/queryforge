@@ -4,18 +4,18 @@ set -euo pipefail
 job=${1:-timing}
 : "${POD:?Use an SSH alias}" "${HOURLY:?Set USD per hour}" "${SPENT:?Set prior GPU spend in USD, including current startup}"
 [[ "$POD" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ && "$HOURLY" =~ ^[0-9]+([.][0-9]+)?$ ]]
-name=qf-$job-$(date -u +%Y%m%dT%H%M%SZ)
-remote=/workspace/$name
-dest=runs/$name
-mkdir -p runs
-mkdir "$dest"
-limit=$(.venv/bin/python -m queryforge.transfer "$job" "$dest" "$HOURLY" "${BUDGET:-5}" "$SPENT")
 if [[ $job == pilot || $job == grpo ]]; then
     : "${SFT_RUN:?Set path to the completed local SFT run directory}"
     for file in stats.json adapter/adapter_config.json adapter/adapter_model.safetensors; do
         test -f "$SFT_RUN/$file"
     done
 fi
+name=qf-$job-$(date -u +%Y%m%dT%H%M%SZ)
+remote=/workspace/$name
+dest=runs/$name
+mkdir -p runs
+mkdir "$dest"
+limit=$(.venv/bin/python -m queryforge.transfer "$job" "$dest" "$HOURLY" "${BUDGET:-5}" "$SPENT")
 export RSYNC_RSH='ssh -o BatchMode=yes -o ConnectTimeout=10'
 pod() { ssh -o BatchMode=yes -o ConnectTimeout=10 "$POD" "$@"; }
 echo "Check the console if preflight or launch fails. Local run: $dest"

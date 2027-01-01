@@ -13,6 +13,8 @@ from queryforge.validate import CLEAN, RAW, read
 folder = Path(sys.argv[1]) / "validation"
 rows = read(CLEAN / "validation.jsonl")
 check_predictions(folder, rows, 256)
+base_correct = {r["id"] for r in map(json.loads, (folder / "base.jsonl").read_text().splitlines())
+                if r["status"] == "correct"}
 failures = []
 for e, line in zip(rows, (folder / "sft.jsonl").read_text().splitlines(), strict=True):
     r = json.loads(line)
@@ -42,8 +44,9 @@ for e, line in zip(rows, (folder / "sft.jsonl").read_text().splitlines(), strict
     except (sqlite3.Error, ValueError, TimeoutError, OverflowError) as exc:
         detail = str(exc)
         cause = detail.partition(":")[0] or type(exc).__name__
-    failures.append(dict(id=e.id, db=e.db_id, question=e.question, gold=e.sql,
+    failures.append(dict(id=e.id, lost_vs_base=e.id in base_correct, db=e.db_id, question=e.question, gold=e.sql,
                          prediction=sql, status=status, cause=cause, detail=detail, tags=r["tags"]))
 (folder.parent / "sft-failures.jsonl").write_text("".join(json.dumps(f)+"\n" for f in failures))
 print(Counter((f["status"], f["cause"]) for f in failures))
 print(Counter(f["db"] for f in failures))
+print("Lost vs base", Counter(f["cause"] for f in failures if f["lost_vs_base"]))

@@ -44,7 +44,21 @@ Host qf-pod
 Verify the SSH host key. Check non-interactive credentials without printing them.
 
 ```sh
-ssh qf-pod 'python3 -V; nvidia-smi; command -v curl rsync timeout; test -n "$RUNPOD_API_KEY" && test -n "$RUNPOD_POD_ID" && echo "Pod credentials present"'
+ssh qf-pod 'if [ -z "${RUNPOD_POD_ID:-}" ] || [ -z "${RUNPOD_API_KEY:-}" ]; then
+        if [ -r /etc/rp_environment ]; then
+            . /etc/rp_environment >/dev/null 2>&1 || exit 1
+        fi
+    fi
+    if [ -z "${RUNPOD_POD_ID:-}" ] || [ -z "${RUNPOD_API_KEY:-}" ]; then
+        echo "Missing Pod shutdown credentials. Check the Runpod stop timer." >&2
+        exit 1
+    fi
+    export RUNPOD_POD_ID RUNPOD_API_KEY
+    set -e
+    python3 -V
+    nvidia-smi
+    for t in curl rsync timeout python3; do command -v "$t"; done
+    echo "Pod credentials present"'
 ```
 
 If missing, use a template that forwards the Pod-scoped credentials in SSH sessions.
@@ -100,7 +114,7 @@ a failure before the stop trap starts can exceed it. Keep the console open.
 - `make pilot` adds SFT_RUN pointing to the **run directory** containing
   stats.json and adapter/. It screens 32 training candidates and optimizes
   on prompts solved one to three times in four attempts. If none qualify,
-  the job stops. Review screen.jsonl, selection.json, samples.jsonl and events.
+  the job fails before optimization. See the empty selection procedure below.
 - `make grpo` is a separate, explicitly approved 150-step experiment from
   the same SFT adapter with 256 candidates. It does not resume the pilot.
   Recheck SPENT and the pilot speed first. No pilot triggers it automatically.
@@ -154,7 +168,15 @@ After explicit approval and checking the new SSH address and stop timer, run
 `POD=qf-pod HOURLY="$HOURLY" SPENT="$SPENT" BUDGET=1 make pilot`
 with the live price and cumulative spending. The 30-minute pilot limit includes
 setup. Look for 32 screened prompts, four completions each. Only prompts with
-one to three correct answers qualify. No qualifying prompts means early exit.
+one to three correct answers qualify. An empty selection fails both pilot
+and full GRPO with a nonzero exit. The run records screen.jsonl and an empty
+selection.json before raising ValueError. Confirm shutdown and inspect these
+files and job.log. No training samples or new adapter are expected.
+review-pilot.py rejects this incomplete run by design. Check whether groups
+were all correct, all failing or affected by grader errors before considering
+another approved run.
+
+When at least one prompt qualifies, optimization proceeds.
 Training samples four fresh completions per step and may repeat prompts.
 
 Confirm the Pod stopped. Run

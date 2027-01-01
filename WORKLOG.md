@@ -1,0 +1,48 @@
+# QueryForge worklog
+
+Dates are UTC. Each CI number identifies a successful GitHub Actions run.
+Shared rental charges are recorded once below. No model score changed
+during the first six fixes. Separate per-commit rental times and local
+test counts are unavailable unless recorded here.
+
+## 2026-12-31 | First deployment
+
+| Commit | Change and evidence | CI | Outstanding at that point |
+|---|---|---:|---|
+| e68d8f4 | Load template exports for noninteractive SSH. Manual credential presence check passed after sourcing. | 53039598549 | Verify workspace upload |
+| 664b746 | Drop archive ownership preservation after network storage rejected chown (exit 23). Retry reached setup. | 53039721711 | Test both transfers offline |
+| 255ad2f | Rehearse bootstrap and payload copies with the same flags. Check 300 references. | 53039727418 | Resolve model download failure |
+| dbebaff | Disable inherited hf_transfer acceleration because the isolated environment lacked its optional package. | 53041297474 | Check failure cleanup |
+| 3a79267 | Exercise inherited setting on mocked success and failure paths. 55 local tests passed. | 53041302247 | Watch retry logs |
+| 3df10a1 | Follow job.log by name with tail -F because sync replaces the file. | 53041305823 | Verify final sync and evaluation |
+
+The first two launches failed before training. The earlier billing snapshot
+showed $0.194 compute (roughly 13 minutes at $0.89/h) and $0.006 storage.
+These charges are included in cumulative spending.
+
+## 2026-12-31 | b00cd47 | First paired validation and pilot preparation
+
+Run qf-combined-20261231T214258Z completed 250 updates and 900 predictions.
+Base, two-shot and SFT scored 143, 145 and 186 of 300. SFT gained 14.3
+points over base and validity rose from 63.3% to 77.0%. Audited 114 misses,
+aligned screening with training sampling and added input checks and offline
+reward replay. 58 local tests passed, CI 53045639584 passed. Offline staging
+covered 32 candidates and 34 SQLite files. No paid GRPO. Pilot approval pending.
+
+One RTX 4090 from launcher timestamp 21:42:58 to exit marker 21:54:42
+spans 704 seconds (0.1956 GPU-hours including setup and evaluation).
+Training took 227.62 seconds within that window. At $0.90/h the window
+cost about $0.176. The observed balance change across the retry was about
+$0.21 including overhead. Exact per-run invoice and total rental seconds
+were unavailable. Cumulative balance draw was $0.41, leaving $19.59 of $20
+at review. Both pods stopped. Persistent storage continues at $0.005/h.
+
+## 2026-12-31 | Review of b00cd47 and offline launch guards
+
+Matched the documented SSH check to the launcher and required SFT_RUN
+before staging to avoid a Python KeyError. Kept empty selection nonzero
+so incomplete pilots cannot pass review. Added regression labels to
+the audit and explained join risk in RESULTS.md. No score or reward changes.
+58 offline tests passed excluding test_learning.py, plus bash syntax.
+No new GPU time or compute cost. See this entry's commit for CI and hash.
+Next decision requires explicit pilot approval, live rate and cumulative spend.
