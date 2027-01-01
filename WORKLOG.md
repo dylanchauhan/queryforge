@@ -62,3 +62,14 @@ and 300 validation rows. Six prompts compacted, maximum 1,022 tokens.
 58 offline tests passed plus two subtests and shell syntax. Full run awaits
 user pod restart and SSH launch. No new compute for preparation. Check
 same-run paired gains and regressions before deciding on further training.
+
+### 2026-12-31 Pacific | Full GRPO validation
+
+Following 017b4d6 (CI 53092676506 passed), recorded the approved 150-step
+run qf-grpo-20270101T053719Z to test whether execution rewards improve SFT.
+Exit 0, 1,200 paired predictions verified. GRPO 187/300 vs SFT 186/300
+(five gained, four lost). Validity rose from 77% to 78%. Join accuracy
+fell from 33/102 to 32/102. See RESULTS.md for uncertainty. No code changes.
+RTX 4090 launch to exit marker 18m34s, approximately $0.28 at $0.90/h,
+excluding idle time. Console confirmed stopped. Keep SFT as reference.
+Review nine flips before deciding on further GPU work. Frozen tests untouched.

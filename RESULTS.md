@@ -196,8 +196,7 @@ and two missing-table errors. Among 45 executable mismatches, one had the wrong
 column count, 28 had different row counts, four matched unordered results after
 a column permutation, and 12 had other value differences. These categories
 describe outputs, not unique reasoning errors. Column order remains scored.
-52 of 69 invalid predictions were on join questions. GRPO and frozen tests
-remain unevaluated.
+52 of 69 invalid predictions were on join questions. Frozen tests remain unevaluated.
 
 ### Where the improvement came from
 
@@ -229,4 +228,26 @@ Run qf-pilot-20270101T050202Z selected 17 of 32 prompts in 29.12 seconds.
 Training took 24.72 seconds. Local replay confirmed 13 correct, 13 runnable
 mismatches and 14 invalid outputs across 40 samples. Nine of ten groups
 had unequal rewards. Mean reward was 0.3575. These sampled training outcomes
-cannot estimate greedy validation accuracy. Full GRPO results are pending.
+cannot estimate greedy validation accuracy.
+
+### Full GRPO validation
+
+Run `qf-grpo-20270101T053719Z` completed 150 steps. Screening retained
+135/256 prompts. Rewards differed within 107/150 groups of four samples.
+The 600 training samples included 313 correct, 133 wrong and 154 invalid.
+
+| Same 300 validation questions | Correct | Accuracy | Valid SQL | Correct on 102 joins |
+|---|---:|---:|---:|---:|
+| Base | 143 | 47.67% | 63.3% | 23 |
+| Two-shot | 145 | 48.33% | 63.7% | 19 |
+| SFT | 186 | 62.00% | 77.0% | 33 |
+| SFT + GRPO | 187 | 62.33% | 78.0% | 32 |
+
+Both trained models answered 182 correctly and missed 109. GRPO fixed
+two invalid and three wrong answers but lost four to runnable errors.
+The net gain of 0.33 percentage points has a paired 95% bootstrap interval
+of −1.00 to +1.67 points (20,000 draws of 15 whole databases with
+replacement, seed 42). Ten databases had unchanged totals, three gained
+one and two lost one. This single run gives no convincing evidence of
+improvement over SFT. Keep SFT as the reference and inspect the nine
+changed correctness outcomes before spending more. Frozen tests remain sealed.
