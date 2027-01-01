@@ -101,3 +101,12 @@ Local pytest 58 passed, two subtests passed, one skip, one deselection
 measured. SFT 186/300, GRPO 187/300. Zero new GPU time or spend, estimated
 $0.82 cumulative at last shutdown. Decide on a filter-only comparison or
 lock existing models. No frozen evaluation or rental authorized here.
+
+### 2027-01-01 UTC | Execution fallback replay
+
+After 4a45a59, checked if the original model could rescue invalid SQL.
+Local replay and fallback unit test passed. GRPO alone stays at 187/300.
+The first executable of GRPO, base and two-shot reached 201/300 on saved
+validation outputs. No retraining, frozen data access or GPU charges.
+CI tracked on PR #2. Decide separately whether 116 retries per 300 questions
+justify a live implementation. Keep this exploratory result separate.

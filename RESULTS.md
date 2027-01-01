@@ -475,3 +475,24 @@ Filtering removes the opportunity for those accidental matches, including
 the four known false positives, at the expense of legitimate empty answers.
 The training order and new generations would change. This replay cannot
 predict a validation gain. Evaluation still counts legitimate empty results.
+
+### Exploratory execution fallback (validation only)
+
+Replay with `.venv/bin/python scripts/replay-fallback.py runs/qf-grpo-20270101T053719Z`.
+Use the first SQL that parses and executes under the bounded read-only grader,
+trying GRPO, original zero-shot, then original two-shot. Keep runnable empty
+results. Only after selection compare against gold. If none run, keep the
+original failure.
+
+| Stage | Newly executable | Newly correct | Cumulative correct |
+|---|---:|---:|---:|
+| GRPO | 234 | 187 | 187/300 |
+| Base fallback | 16 | 11 | 198/300 |
+| Two-shot fallback | 6 | 3 | 201/300 |
+
+This policy achieved 67.00% accuracy and 85.33% validity on cached outputs.
+It would request 66 base and 50 two-shot retries. It cannot fix runnable
+wrong answers. Live latency and adapter switching costs are unmeasured.
+We chose this policy after inspecting validation failures, so this is a
+post-hoc system result, not a new GRPO score or a held-out performance claim.
+It does not change the proposed three-model frozen evaluation.
