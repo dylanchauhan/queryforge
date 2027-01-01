@@ -443,3 +443,56 @@ prompts, 150 updates at 5e-6 and rank-16 LoRA could limit adaptation.
 SFT may already cover common patterns, but 66 unresolved invalids argue
 against assuming saturation. One run cannot isolate the cause. The paired
 interval spans zero and does not capture training-seed variability.
+
+### Training diagnostics
+
+Offline replay of qf-grpo-20270101T053719Z checked 1,024 screening
+responses and 600 training responses. Reproduce with
+`.venv/bin/python scripts/diagnose-grpo.py runs/qf-grpo-20270101T053719Z`.
+These window means span different prompts, so reward trends are descriptive.
+
+| Steps | Reward | Within-group SD | KL | Gradient norm | Unique raw strings / 4 | Mean tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| 1–50 | .5875 | .319 | .000292 | .863 | 3.46 | 32.33 |
+| 51–100 | .5175 | .342 | .000526 | 1.011 | 3.60 | 33.94 |
+| 101–150 | .5265 | .335 | .000652 | .954 | 3.56 | 34.58 |
+
+Gradients persisted and sampled text stayed diverse. KL rose modestly.
+Of 150 groups, 99 contrasted success with failure, eight contrasted only
+wrong and invalid, and 43 tied. Rewards did not rise consistently. There
+is little evidence here for generation collapse or a stalled optimizer.
+
+Across the 96 saved module pairs per adapter, the combined Frobenius norm
+of the unmerged updates (square root of summed squared norms of alpha/r
+times B times A) was 0.0493 for GRPO versus 2.4521 for SFT. All GRPO
+updates were nonzero. This measures parameter movement before BF16 merging,
+not relative accuracy or proof of an optimal learning rate.
+
+The training-only filter retains 128 of 135 previously selected prompts.
+Seven had empty reference results on every supplied population. Their 28
+historical completions included 18 full rewards, six partial and four zero.
+Filtering removes the opportunity for those accidental matches, including
+the four known false positives, at the expense of legitimate empty answers.
+The training order and new generations would change. This replay cannot
+predict a validation gain. Evaluation still counts legitimate empty results.
+
+### Exploratory execution fallback (validation only)
+
+Replay with `.venv/bin/python scripts/replay-fallback.py runs/qf-grpo-20270101T053719Z`.
+Use the first SQL that parses and executes under the bounded read-only grader,
+trying GRPO, original zero-shot, then original two-shot. Keep runnable empty
+results. Only after selection compare against gold. If none run, keep the
+original failure.
+
+| Stage | Newly executable | Newly correct | Cumulative correct |
+|---|---:|---:|---:|
+| GRPO | 234 | 187 | 187/300 |
+| Base fallback | 16 | 11 | 198/300 |
+| Two-shot fallback | 6 | 3 | 201/300 |
+
+This policy achieved 67.00% accuracy and 85.33% validity on cached outputs.
+It would request 66 base and 50 two-shot retries. It cannot fix runnable
+wrong answers. Live latency and adapter switching costs are unmeasured.
+We chose this policy after inspecting validation failures, so this is a
+post-hoc system result, not a new GRPO score or a held-out performance claim.
+It does not change the proposed three-model frozen evaluation.

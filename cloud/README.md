@@ -172,7 +172,9 @@ After explicit approval and checking the new SSH address and stop timer, run
 `POD=qf-pod HOURLY="$HOURLY" SPENT="$SPENT" BUDGET=1 make pilot`
 with the live price and cumulative spending. The 30-minute pilot limit includes
 setup. Look for 32 screened prompts, four completions each. Only prompts with
-one to three correct answers qualify. An empty selection fails both pilot
+one to three correct answers and at least one nonempty reference result
+qualify. The exclude_empty_gold flag affects training selection only.
+Older run configs without the flag replay with the original selection. An empty selection fails both pilot
 and full GRPO with a nonzero exit. The run records screen.jsonl and an empty
 selection.json before raising ValueError. Confirm shutdown and inspect these
 files and job.log. No training samples or new adapter are expected.

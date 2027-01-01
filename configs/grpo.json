@@ -1,5 +1,6 @@
 {
   "seed": 42,
+  "exclude_empty_gold": true,
   "generations": 4,
   "pilot_steps": 10,
   "full_steps": 150,

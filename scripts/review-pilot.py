@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 
-from queryforge.grpo import candidates, mixed, scores
+from queryforge.grpo import candidates, eligible, scores
 from queryforge.pilot import summary
 from queryforge.validate import read
 
@@ -29,7 +29,7 @@ def review(run):
         grades = scores(e, row["raw"])
         if e.id != row["id"] or len(grades) != 4 or [g.reward for g in grades] != row["rewards"]:
             raise ValueError(f"Inconsistent screening at {e.id}")
-        if mixed(grades):
+        if eligible(e, grades, cfg):
             chosen[e.id] = e
     if list(chosen) != [e["example_id"] for e in load("selection.json")]:
         raise ValueError("Incorrect selection")

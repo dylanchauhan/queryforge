@@ -87,3 +87,26 @@ Local pytest passed 57 tests and two subtests, one skipped and one
 generated-data test deselected. See PR checks for this commit's CI.
 No new GPU time or spend. Estimated cumulative $0.82 of $20 at shutdown.
 No tests unsealed. Await owner merge and separate evaluation approval.
+
+### 2027-01-01 UTC | Diagnose limited GRPO movement
+
+PR #1 merged at 479a9c9. Head 2f46489 passed CI 53122124160 and
+53122118297. Replayed 1,024 screening outputs and 600 completions.
+99/150 groups contrasted success and failure. GRPO update norm was about
+2% of SFT's. Added offline diagnostics and a training-only empty-reference
+filter to avoid rewarding accidental matches. Historical replay retains
+128/135 prompts under the new rule. Original pilot replay passed.
+Local pytest 58 passed, two subtests passed, one skip, one deselection
+(generated references). See PR checks for this commit. No accuracy change
+measured. SFT 186/300, GRPO 187/300. Zero new GPU time or spend, estimated
+$0.82 cumulative at last shutdown. Decide on a filter-only comparison or
+lock existing models. No frozen evaluation or rental authorized here.
+
+### 2027-01-01 UTC | Execution fallback replay
+
+After 4a45a59, checked if the original model could rescue invalid SQL.
+Local replay and fallback unit test passed. GRPO alone stays at 187/300.
+The first executable of GRPO, base and two-shot reached 201/300 on saved
+validation outputs. No retraining, frozen data access or GPU charges.
+CI tracked on PR #2. Decide separately whether 116 retries per 300 questions
+justify a live implementation. Keep this exploratory result separate.

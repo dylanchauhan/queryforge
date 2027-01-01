@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .backend import attach, load
 from .evaluate import extract
-from .grader import grade
+from .grader import execute, grade
 from .prompt import prompt
 from .validate import CLEAN, RAW, read
 
@@ -37,6 +37,18 @@ def mixed(results):
     return 0 < sum(g.status == "correct" for g in results) < len(results)
 
 
+def eligible(e, results, rl):
+    """Keep mixed groups with evidence beyond matching zero rows.
+
+    Historical runs lack this flag. Preserve their original selection on replay.
+    """
+    if not mixed(results):
+        return False
+    if not rl.get("exclude_empty_gold", False):
+        return True
+    return any(execute(db, e.sql, 2)[1] for db in paths(e))
+
+
 def select(model, tokenizer, pool, cfg, rl, output):
     import torch
     from transformers import GenerationConfig
@@ -58,7 +70,7 @@ def select(model, tokenizer, pool, cfg, rl, output):
             results = scores(e, raw)
             print(json.dumps(dict(id=e.id, raw=raw, rewards=[g.reward for g in results])),
                   file=log, flush=True)
-            if mixed(results):
+            if eligible(e, results, rl):
                 chosen.append(dict(prompt=text, example_id=e.id))
     return chosen
 
