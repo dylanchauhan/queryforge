@@ -142,6 +142,9 @@ def test_runtime_and_cost_gate():
     from queryforge.transfer import runtime
     with pytest.raises(ValueError):
         runtime("combined", 1, 6, 15)
+    with pytest.raises(ValueError, match="Full GRPO"):
+        runtime("grpo", .90, 1.01, .54)
+    assert runtime("grpo", .90, 1, .54) == 3820
     assert runtime("combined", 1, 2, 0) == 7020
     cfg = json.loads(Path("configs/sft.json").read_text())
     assert not projection([2]*10, 2000, cfg, 1, 200, 100)["proceed"]
@@ -185,6 +188,11 @@ def test_upload_only_selected_databases(tmp_path, monkeypatch):
 
     def databases(job):
         return {p.name for p in inputs(job, tmp_path) if p.suffix == ".sqlite"}
+    import json
+    config = Path("configs/grpo.json")
+    config.write_text(json.dumps(dict(json.loads(config.read_text()), full_candidates=32)))
+    assert databases("grpo") == {"a.sqlite", "b.sqlite", "db.sqlite", "val.sqlite"}
+    assert {CLEAN / "sft.jsonl", CLEAN / "validation.jsonl"} <= set(inputs("grpo", tmp_path))
     assert not databases("timing")
     assert databases("combined") == {"val.sqlite"}
     assert databases("pilot") == {"a.sqlite", "b.sqlite", "db.sqlite"}

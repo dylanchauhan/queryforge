@@ -14,6 +14,8 @@ def runtime(job, price, budget, spent):
         raise ValueError("Require positive rate and budget within the remaining $20")
     if job == "combined" and budget > 5:
         raise ValueError("Combined SFT has a $5 job limit")
+    if job == "grpo" and budget > 1:
+        raise ValueError("Full GRPO has a $1 job limit")
     seconds = min(1800 if job in ("timing", "pilot") else 14400,
                   math.floor(3600 * budget / price) - 180)
     if seconds < 180:
@@ -43,13 +45,13 @@ def inputs(job, directory):
         path = directory / "pool.jsonl"
         path.write_text("".join(json.dumps(asdict(e))+"\n" for e in pool))
         files += [p for e in pool for p in paths(e)]
-    else:
+    if job != "pilot":
         files.append(checked("sft.jsonl"))
-        if job == "combined":
-            files.extend([Path("configs/clean.json"), Path("configs/splits.json")])
-            val = checked("validation.jsonl")
-            files.append(val)
-            files += [RAW / e.databases[0] for e in read(val)]
+    if job in ("combined", "grpo"):
+        files.extend([Path("configs/clean.json"), Path("configs/splits.json")])
+        val = checked("validation.jsonl")
+        files.append(val)
+        files += [RAW / e.databases[0] for e in read(val)]
     for path in files:
         if not path.is_file() or path.is_absolute() or path.resolve() != Path.cwd() / path:
             raise ValueError(f"Unsafe or missing input: {path}")

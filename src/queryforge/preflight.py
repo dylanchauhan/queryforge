@@ -10,7 +10,7 @@ from .validate import CLEAN, RAW, read, verify
 VARIANTS = ("base", "few", "sft")
 
 
-def check_inputs():
+def check_inputs(include_grpo=False):
     sizes = json.loads(Path("configs/splits.json").read_text())
     lock = json.loads(Path("configs/clean.json").read_text())
     groups = {}
@@ -34,7 +34,7 @@ def check_inputs():
         if len(e.databases) != 1 or not (RAW / e.databases[0]).is_file():
             raise ValueError(f"Missing validation SQLite file for {e.db_id}")
     return dict(sft=len(train), validation=len(val), databases=len(counts),
-                predictions=len(VARIANTS)*len(val), validation_sha256=lock["validation.jsonl"])
+                predictions=(len(VARIANTS) + int(include_grpo))*len(val), validation_sha256=lock["validation.jsonl"])
 
 
 def check_predictions(directory, rows, limit, include_grpo=False):
@@ -58,4 +58,5 @@ def check_predictions(directory, rows, limit, include_grpo=False):
 
 
 if __name__ == "__main__":
-    print(json.dumps(check_inputs()), flush=True)
+    import sys
+    print(json.dumps(check_inputs("--grpo" in sys.argv[1:])), flush=True)

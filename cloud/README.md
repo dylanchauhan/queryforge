@@ -117,6 +117,10 @@ a failure before the stop trap starts can exceed it. Keep the console open.
   the job fails before optimization. See the empty selection procedure below.
 - `make grpo` is a separate, explicitly approved 150-step experiment from
   the same SFT adapter with 256 candidates. It does not resume the pilot.
+  Set BUDGET=1 or less. Full runs also stage the locked SFT examples for
+  demonstration selection and validation data for scoring. Only pool.jsonl
+  supplies optimizer prompts. After training a fresh process runs all four
+  variants and checks 1,200 paired predictions under the same timeout.
   Recheck SPENT and the pilot speed first. No pilot triggers it automatically.
 - For a separate GPU comparison with validation files available, run
   `PYTHONPATH=src python -m queryforge.backend --sft SFT_RUN/adapter --grpo RL_RUN/adapter --out NEW_DIR`.

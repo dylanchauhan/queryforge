@@ -222,3 +222,11 @@ mistake (0.1) can beat invalid SQL without answering correctly. Track exact
 successes (1), mixed groups and join coverage separately. Screening can
 exclude the hardest joins. Recheck on all validation IDs after any approved
 training, keeping frozen tests sealed.
+
+### Ten-step GRPO pilot
+
+Run qf-pilot-20270101T050202Z selected 17 of 32 prompts in 29.12 seconds.
+Training took 24.72 seconds. Local replay confirmed 13 correct, 13 runnable
+mismatches and 14 invalid outputs across 40 samples. Nine of ten groups
+had unequal rewards. Mean reward was 0.3575. These sampled training outcomes
+cannot estimate greedy validation accuracy. Full GRPO results are pending.

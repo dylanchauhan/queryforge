@@ -46,3 +46,19 @@ the audit and explained join risk in RESULTS.md. No score or reward changes.
 58 offline tests passed excluding test_learning.py, plus bash syntax.
 No new GPU time or compute cost. See this entry's commit for CI and hash.
 Next decision requires explicit pilot approval, live rate and cumulative spend.
+
+## 2027-01-01 UTC | GRPO pilot and full-run preparation
+
+Previous review ba6b03b passed CI 53059951266. The approved ten-step pilot
+selected 17/32 prompts. Reward replay passed, with 9/10 informative groups.
+Screening and training totaled 53.84 seconds (about $0.013 at $0.90/h).
+Balance fell about $0.07 across the launch window including overhead.
+Cumulative draw was $0.54. Shutdown confirmed. No new validation score.
+
+Full 150-step run approved from original SFT with a $1 limit. Added automatic
+four-way validation because the previous job ended after optimization.
+Offline staging verified 256 candidates, 87 training databases, zero overlap
+and 300 validation rows. Six prompts compacted, maximum 1,022 tokens.
+58 offline tests passed plus two subtests and shell syntax. Full run awaits
+user pod restart and SSH launch. No new compute for preparation. Check
+same-run paired gains and regressions before deciding on further training.

@@ -39,7 +39,9 @@ timeout -k 15s "${limit}s" bash -eu -c '
   # Install the stop trap before the data transfer. A lost SSH session cannot
   # leave a waiting job running indefinitely.
   until test -f uploaded; do sleep 1; done
-  if [ "$1" = combined ]; then
+  if [ "$1" = grpo ]; then
+      python3 -m queryforge.preflight --grpo
+  elif [ "$1" = combined ]; then
       python3 -m queryforge.preflight
   fi
   python3 -m venv /workspace/qf-venv
@@ -49,7 +51,12 @@ timeout -k 15s "${limit}s" bash -eu -c '
   python -m pip check
   python -m pip freeze > output/environment.txt
   case "$1" in
-    pilot|grpo) python -m queryforge.grpo "$1" --output output --sft init/adapter ;;
+    pilot|grpo)
+      python -m queryforge.grpo "$1" --output output --sft init/adapter
+      if [ "$1" = grpo ]; then
+          python -m queryforge.backend --sft init/adapter --grpo output/adapter --out output/validation
+      fi
+      ;;
     *) python -m queryforge.train "$1" --hourly "$2" --deadline "$QF_DEADLINE" --output output ;;
   esac
 ' _ "$job" "$rate"
