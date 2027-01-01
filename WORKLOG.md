@@ -110,3 +110,16 @@ The first executable of GRPO, base and two-shot reached 201/300 on saved
 validation outputs. No retraining, frozen data access or GPU charges.
 CI tracked on PR #2. Decide separately whether 116 retries per 300 questions
 justify a live implementation. Keep this exploratory result separate.
+
+### 2027-01-01 UTC | Week 3 recap and approved filter comparison
+
+PR #2 merged at 30bd9ea. Head 9fe75b4 passed CI 53124343919 and
+53124339431. Created and rendered the four-page Week 3 PDF under runs/.
+Offline GRPO transfer preflight verified the same SFT hash, byte-identical
+256 candidates, 87 training databases, zero overlap and no frozen uploads.
+Only exclude_empty_gold changed. Prepared a local Mac launch helper
+(shell syntax checked) for the approved $0.50 experiment. Direct pod SSH
+is outside the session network allowlist. GPU stopped at preflight, zero
+new GPU time. Estimated cumulative spend $0.87 including storage.
+No new scores. Compare against GRPO 187/300 after the user launches.
+Frozen tests remain sealed.
