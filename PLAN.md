@@ -7,6 +7,17 @@ was $0.82 ($19.18 of $20 left) at the last shutdown, based on the initial
 $10 credit and ending balance. Reconcile storage and live rates before approval.
 Full GRPO now defaults to $1 per job. No further training is scheduled.
 
+## Training-only screening change
+
+PR #1 merged. The [offline diagnostics](RESULTS.md#training-diagnostics)
+found seven mixed groups with no reference rows in any population.
+Future training excludes these prompts by default. The saved checkpoint
+and evaluation rules are unchanged. No accuracy gain has been measured.
+If testing this change, compare against the original run with the same
+seed, candidate pool, learning rate and 150 updates before changing anything
+else. Estimated $0.30–0.45 at the earlier rate, subject to separate approval.
+The smaller pool may reduce coverage of legitimate empty answers.
+
 ## Optional alternatives before locking the models
 
 Choose at most one before opening either test. Estimates use the 18m34s
@@ -18,7 +29,7 @@ Use the same seed, pool, SFT weights and validation questions. Neither is approv
 | Raise learning rate from 5e-6 to 1e-5 for 150 steps | More changes to SQL, possibly more schema repairs | Lose correct joins or reinforce accidental matches | $0.30–0.45 |
 | Keep 5e-6 and train 300 steps | More practice on difficult prompts, potentially fewer invalid references | Repeating 135 prompts may overfit empty results | $0.37–0.55 |
 
-Prefer locking now. Another validation search increases selection bias.
+Choose between locking now and one controlled comparison. Another validation search increases selection bias.
 Any experiment needs its own approval, runtime cap below $1 and config change.
 
 ## Proposed one-time evaluation · approval required

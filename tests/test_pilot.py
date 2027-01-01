@@ -71,3 +71,23 @@ def test_pilot_replay(tmp_path, monkeypatch):
     samples.write_text("\n".join(map(json.dumps, rows)))
     with pytest.raises(ValueError, match="Inconsistent reward"):
         review(tmp_path)
+
+
+def test_screen_excludes_only_all_empty_gold(tmp_path, monkeypatch):
+    import sqlite3
+    from queryforge import grpo
+    from queryforge.grader import Grade
+
+    monkeypatch.setattr(grpo, "SYNTH", tmp_path)
+    e = Example("p", "synthetic", "db", ("a.db", "b.db"), "", "q", "SELECT x FROM t")
+    for name in e.databases:
+        with sqlite3.connect(tmp_path / name) as db:
+            db.execute("CREATE TABLE t(x)")
+    cfg = {"exclude_empty_gold": True}
+    mixed = [Grade("correct"), Grade("wrong")] * 2
+    assert grpo.eligible(e, mixed, {})  # old pilot replay
+    assert not grpo.eligible(e, mixed, cfg)
+    with sqlite3.connect(tmp_path / "b.db") as db:
+        db.execute("INSERT INTO t VALUES (0)")
+    assert grpo.eligible(e, mixed, cfg)
+    assert not grpo.eligible(e, [Grade("correct")] * 4, cfg)
