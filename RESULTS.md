@@ -507,3 +507,62 @@ give +0.33 percentage points (paired 95% interval −1.33 to +2.33 using
 20,000 whole-database bootstrap draws, seed 42). No clear accuracy gain.
 The cached fallback reached 199/300 versus 201/300 before filtering.
 This single seed cannot isolate the effect of changed training order.
+
+## Final learning rate experiment
+
+Run qf-grpo-20270102T074448Z completed 150 updates at 1e-5 with the
+empty-reference filter enabled. Only the rate changed versus v2. The
+[selection rule](docs/grpo-final-rule.md) was recorded before results.
+
+| Model | Correct / 300 | Valid / 300 | Correct joins / 102 |
+|---|---:|---:|---:|
+| SFT | 186 | 231 | 33 |
+| v1 | 187 | 234 | 32 |
+| v2 | 188 | 236 | 31 |
+| v3 | 194 | 239 | 34 |
+
+| v3 versus | Gains | Losses | Accuracy difference | Paired 95% interval |
+|---|---:|---:|---:|---:|
+| SFT | 10 | 2 | +2.67 pp | +1.00 to +5.00 pp |
+| v1 | 9 | 2 | +2.33 pp | +0.33 to +4.67 pp |
+
+The SFT interval excludes zero, so v3 is locked. The second comparison
+is descriptive. We paired IDs and prompts and resampled 15 databases
+20,000 times. These intervals describe validation variability for this seed.
+Earlier decisions used validation, so selection bias remains possible.
+
+The Frobenius norm across 96 effective LoRA updates (2 times B times A)
+rose from 0.0493 in v1 and 0.0540 in v2 to 0.0987. Larger parameter changes
+coincided with more correct answers, but joins improved by just one over
+SFT. All 61 invalid v3 queries referenced missing columns.
+
+### Reward audit across three runs
+
+I replayed all 1,024 v3 screening generations and 600 training completions
+against the training databases. The saved scores matched. All 128 selected
+questions had a nonempty reference on at least one population. Of 600 attempts,
+312 matched, 118 ran but missed and 170 were invalid. The 27 runnable queries
+returning no rows across all populations earned only 0.1. One wildcard and
+one self-comparison flag were invalid. Reward varied in 102/150 groups
+(v1 107, v2 114). Larger updates cannot supply a ranking when all four tie.
+
+A spot check of six randomly sampled full-credit answers (seed 42) revealed
+an Artist10 → artist_id = 10 shortcut. I then flagged synthetic matches where
+the reference joins, the answer omits JOIN and a literal equality on an
+`_id` column uses a numeric suffix from the question. These are repeated
+generations, not independent questions.
+
+| Run | Flagged / full-credit synthetic | Distinct flagged prompts |
+|---|---:|---:|
+| v1 | 71/135 | 27 |
+| v2 | 75/134 | 26 |
+| v3 | 83/129 | 28 |
+
+For synthetic-02-35, all eight flagged answers inferred team_id = 8 from
+Team8. One sampled query matched on both populations. Swapping the names
+Team1 and Team8 on separate in-memory copies made it fail on both while
+the reference still looked up the team by name. This establishes a real
+reward loophole missed by the earlier empty-result and wildcard checks.
+The flag alone cannot establish that every match was spurious, that the
+model intentionally exploited it or that the rate caused it. No original
+database, reward or test sample was changed.

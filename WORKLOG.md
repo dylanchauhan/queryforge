@@ -139,3 +139,16 @@ verbatim reply rule to AGENTS.md and the first Pacific-time reply file
 for consistent handoffs. Checked Markdown whitespace and reply text.
 See PR checks for CI. No metric changes, GPU time or new charges.
 Await merge and separate approval for any higher-rate experiment.
+
+### 2027-01-02 UTC | Final learning rate experiment
+
+Main 88af8ed passed CI 53261478274. Registered rule and configuration
+f8827e8 before validation. Doubled the v2 learning rate to 1e-5 for 150
+steps to test update size. Keychain sync recovered the detached run
+without restarting training. Exit 0, 1,200 paired predictions, verified
+adapter hashes and replayed screening and 600 training scores. Found
+a synthetic ID shortcut. Locked v3 at 194/300 (+8 vs SFT, +7 vs v1).
+Local pytest had 59 passes, one skip and one deselection. See PR checks
+for CI. Launch to exit 18m26s (~$0.28 at $0.90/h, $1 cap). Confirmed
+stopped. Estimated cumulative $1.56 from credit usage. No more training.
+Await PR review and separate approval before any frozen evaluation.
