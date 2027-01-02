@@ -131,3 +131,11 @@ and fallback. GRPO 188/300 (+1), fallback 199/300 (−2). See RESULTS.md.
 Launch to exit 18m23s (~$0.28 at $0.90/h). Confirmed stopped. Estimated
 cumulative spend $1.27 including storage. No frozen tests. PR checks track
 CI. Decide whether to lock models before more tuning. No new run approved.
+
+### 2027-01-02 UTC | Archive final replies
+
+PR #4 head a547c03 passed CI 53260510536 and 53260507330. Added a
+verbatim reply rule to AGENTS.md and the first Pacific-time reply file
+for consistent handoffs. Checked Markdown whitespace and reply text.
+See PR checks for CI. No metric changes, GPU time or new charges.
+Await merge and separate approval for any higher-rate experiment.
