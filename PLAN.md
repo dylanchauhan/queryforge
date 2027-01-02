@@ -1,36 +1,20 @@
-# Validation complete · decision before frozen evaluation
+# Training complete · frozen evaluation pending separate approval
 
-On 300 paired questions, base scored 143, two-shot 145, SFT 186 and
-SFT + GRPO 187. See [the flip and reward audit](RESULTS.md#nine-changes-in-correctness).
-Keep SFT as the reference. Estimated cumulative rental and storage spend
-was $0.82 ($19.18 of $20 left) at the last shutdown, based on the initial
-$10 credit and ending balance. Reconcile storage and live rates before approval.
-Full GRPO now defaults to $1 per job. No further training is scheduled.
+The [registered rule](docs/grpo-final-rule.md) selects **v3**. On 300
+validation questions it solved 194 versus SFT 186, with a paired 95%
+interval of +1.00 to +5.00 percentage points. Training is closed.
+See [results and shortcut audit](RESULTS.md#final-learning-rate-experiment).
 
-## Training-only screening change
+## Locked checkpoints
 
-PR #1 merged. The [offline diagnostics](RESULTS.md#training-diagnostics)
-found seven mixed groups with no reference rows in any population.
-Future training excludes these prompts by default. The saved checkpoint
-and evaluation rules are unchanged. No accuracy gain has been measured.
-If testing this change, compare against the original run with the same
-seed, candidate pool, learning rate and 150 updates before changing anything
-else. Estimated $0.30–0.45 at the earlier rate, subject to separate approval.
-The smaller pool may reduce coverage of legitimate empty answers.
+- Base Qwen/Qwen2.5-Coder-0.5B-Instruct at ea3f2471cf1b1f0db85067f1ef93848e38e88c25.
+- SFT qf-combined-20261231T214258Z/adapter at SHA-256
+  57ad7edbef207c77e071ad89e3b0372b953951b43df30608f9a2bbfa94abbe83.
+- GRPO v3 qf-grpo-20270102T074448Z/adapter on merged SFT at SHA-256
+  67067b031ce63786648c21b5103a6e31e1f61009f810ac90a3c94bf62f0fba45.
 
-## Optional alternatives before locking the models
-
-Choose at most one before opening either test. Estimates use the 18m34s
-validation run at $0.90/hour, including evaluation, plus a startup allowance.
-Use the same seed, pool, SFT weights and validation questions. Neither is approved.
-
-| Single change | Expected effect | Risk | Estimate |
-|---|---|---|---|
-| Raise learning rate from 5e-6 to 1e-5 for 150 steps | More changes to SQL, possibly more schema repairs | Lose correct joins or reinforce accidental matches | $0.30–0.45 |
-| Keep 5e-6 and train 300 steps | More practice on difficult prompts, potentially fewer invalid references | Repeating 135 prompts may overfit empty results | $0.37–0.55 |
-
-Choose between locking now and one controlled comparison. Another validation search increases selection bias.
-Any experiment needs its own approval, runtime cap below $1 and config change.
+Estimated cumulative spend $1.56 including storage, leaving $18.44 of $20.
+The pod stopped after sync. Neither frozen split has been evaluated.
 
 ## Proposed one-time evaluation · approval required
 
@@ -58,7 +42,7 @@ from queryforge.validate import PREP, RAW, read
 
 root = Path("runs")
 sft = root / "qf-combined-20261231T214258Z/adapter"
-rl = root / "qf-grpo-20270101T053719Z"
+rl = root / "qf-grpo-20270102T074448Z"
 meta = json.loads((rl / "validation/environment.json").read_text())
 out = root / "final-once"
 synth = Path("data/prepared/synthetic")
