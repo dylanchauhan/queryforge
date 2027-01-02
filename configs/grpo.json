@@ -7,7 +7,7 @@
   "pilot_candidates": 32,
   "full_candidates": 256,
   "temperature": 0.8,
-  "learning_rate": 0.000005,
+  "learning_rate": 0.00001,
   "beta": 0.04,
   "epsilon": 0.2
 }
