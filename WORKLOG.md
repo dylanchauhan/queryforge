@@ -123,3 +123,11 @@ is outside the session network allowlist. GPU stopped at preflight, zero
 new GPU time. Estimated cumulative spend $0.87 including storage.
 No new scores. Compare against GRPO 187/300 after the user launches.
 Frozen tests remain sealed.
+
+### 2027-01-02 UTC | Filter-only run after aa8677f
+
+Exit 0. Verified 1,200 paired predictions and replayed screening, training
+and fallback. GRPO 188/300 (+1), fallback 199/300 (−2). See RESULTS.md.
+Launch to exit 18m23s (~$0.28 at $0.90/h). Confirmed stopped. Estimated
+cumulative spend $1.27 including storage. No frozen tests. PR checks track
+CI. Decide whether to lock models before more tuning. No new run approved.
