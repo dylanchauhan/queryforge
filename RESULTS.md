@@ -496,3 +496,14 @@ wrong answers. Live latency and adapter switching costs are unmeasured.
 We chose this policy after inspecting validation failures, so this is a
 post-hoc system result, not a new GRPO score or a held-out performance claim.
 It does not change the proposed three-model frozen evaluation.
+
+### Filter-only comparison
+
+Run qf-grpo-20270102T060343Z retained 128/256 prompts (previously 135).
+Local replay confirmed no all-empty target reached training. Reward contrast
+rose from 107 to 114 of 150 groups. Validation accuracy moved from 187 to
+188/300 and valid SQL from 234 to 236/300. Five gains and four losses
+give +0.33 percentage points (paired 95% interval −1.33 to +2.33 using
+20,000 whole-database bootstrap draws, seed 42). No clear accuracy gain.
+The cached fallback reached 199/300 versus 201/300 before filtering.
+This single seed cannot isolate the effect of changed training order.
